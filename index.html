@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>解説の解説</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Klee+One:wght@600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<style>
+/* VOICE: 面倒見のいい先生の赤ペン。落ち着いて、丁寧に、でも温かく。
+   IDEA: 方眼ノートに貼った解説プリントへ、先生が赤ペンで行間を書き足していく。
+   PICTURE: 番号付きのブロック（付箋）が並ぶノート面と、赤ペンの書き込み欄そのもの。
+   COLOUR and TYPE: 方眼紙の白、インクの紺、赤ペンの朱。本文 Zen Kaku Gothic New、書き込みは Klee One。
+   LAYOUT: 上に写真→分割、左にブロック、右に解説の解説。600px未満は縦一列。 */
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfbf6,#141a24);--paper:light-dark(#ffffff,#1b2230);--grid:light-dark(#e3ebf3,#232c3b);
+--ink:light-dark(#1b2740,#e6ebf3);--sub:light-dark(#55627a,#9aa6ba);--line:light-dark(#cfd8e3,#334055);
+--red:light-dark(#cf3526,#ff6b5c);--redbg:light-dark(#fff1ee,#2e1e1f);--navy:light-dark(#1b2740,#dfe6f2);--hl:light-dark(#fff4b8,#4a4320)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip;
+background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0;font-weight:700;text-wrap:balance}
+h1 span{font-family:"Klee One",cursive;color:var(--red);font-weight:600}
+.lead{color:var(--sub);margin:.5em 0 0;max-width:60ch}
+h2{font-size:20px;margin:0 0 12px;display:flex;gap:10px;align-items:center}
+h2 b{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--navy);color:var(--bg);font-size:14px;flex:none}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2.5vw,24px);box-shadow:0 1px 0 var(--line),0 10px 30px -18px #1b274055}
+.up{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:14px;min-height:150px;display:flex;flex-direction:column;gap:10px;transition:border-color .2s,background .2s}
+.drop.over{border-color:var(--red);background:var(--redbg)}
+.drop h3{margin:0;font-size:16px}.drop p{margin:0;color:var(--sub);font-size:14px}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px}
+.thumb{position:relative;width:84px;height:84px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.thumb button{position:absolute;top:2px;right:2px;width:26px;height:26px;min-height:0;padding:0;border-radius:50%;background:#000a;color:#fff;border:0;font-size:14px}
+button,.btn{font:inherit;font-weight:700;min-height:44px;padding:8px 18px;border-radius:10px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}
+button:focus-visible,.btn:focus-within,textarea:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}
+button:disabled{opacity:.5;cursor:not-allowed}
+.btn{display:inline-flex;align-items:center;gap:6px;font-size:15px}.btn input{position:absolute;opacity:0;width:1px;height:1px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.msg{font-size:14px;color:var(--sub)}.err{color:var(--red)}
+.work{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:20px;align-items:start}
+@media(max-width:900px){.work{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.up{grid-template-columns:minmax(0,1fr)}}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.tabs button{font-size:15px;border-radius:999px}
+.tabs button[aria-pressed=true]{background:var(--navy);color:var(--bg);border-color:var(--navy)}
+.blocks{display:grid;gap:10px;list-style:none;margin:0;padding:0}
+.blk{display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;padding:12px;border:1px solid var(--line);border-radius:10px;cursor:pointer;background:var(--paper);transition:border-color .15s,background .15s}
+.blk:hover{border-color:var(--sub)}
+.blk[aria-checked=true]{border-color:var(--red);background:var(--redbg)}
+.blk .n{width:30px;height:30px;border-radius:7px;border:2px solid var(--line);display:grid;place-items:center;font-weight:700;font-size:14px}
+.blk[aria-checked=true] .n{background:var(--red);border-color:var(--red);color:#fff}
+.blk .lab{font-weight:700;font-size:15px;display:flex;gap:8px;flex-wrap:wrap;align-items:baseline}
+.blk .role{font-size:13px;font-weight:500;color:var(--sub)}
+.blk .tx{font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);margin-top:2px}
+label.f{display:block;font-weight:700;font-size:15px;margin:14px 0 6px}
+textarea,select,input[type=text]{font:inherit;font-size:16px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink)}
+textarea{min-height:76px;resize:vertical}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.out{position:sticky;top:16px}
+@media(max-width:900px){.out{position:static}}
+.note{border-left:4px solid var(--red);padding-left:14px}
+.turn{padding:14px 0;border-top:1px dashed var(--line)}.turn:first-child{border-top:0;padding-top:0}
+.ask{font-family:"Klee One",cursive;color:var(--red);font-size:16px;margin-bottom:6px}
+.md{overflow-wrap:anywhere}.md h3{font-size:17px;margin:18px 0 6px;color:var(--navy)}.md h3:first-child{margin-top:0}
+.md p{margin:6px 0}.md ul,.md ol{margin:6px 0;padding-left:1.4em}.md li{margin:3px 0}
+.md blockquote{margin:10px 0;padding:10px 14px;background:var(--redbg);border-radius:8px;font-family:"Klee One",cursive;color:var(--red);font-size:16px}
+.md mark{background:var(--hl);color:inherit;padding:0 2px}
+.md .katex-display{overflow-x:auto;overflow-y:hidden;padding:4px 0}
+.quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.quick button{font-size:14px;font-weight:500;min-height:40px;border-radius:999px}
+.empty{color:var(--sub);text-align:center;padding:30px 10px}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--hl);color:var(--ink);font-weight:500}
+.cur::after{content:"▍";color:var(--red);animation:b 1s steps(2) infinite}
+@keyframes b{50%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.cur::after{animation:none}}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:8px">
+  <h1>解説の<span>解説</span></h1>
+  <p class="lead">解説の「行間」を埋めます。問題と解説の写真を撮る → ブロックに分ける → 分からないところを選ぶ、の3ステップ。</p>
+</header>
+
+<section class="band" style="padding-block:12px">
+  <div class="card">
+    <h2><b>1</b>写真を入れる</h2>
+    <div class="up">
+      <div class="drop" data-k="q">
+        <h3>問題</h3><p>問題文の写真（複数枚OK）</p>
+        <div class="thumbs"></div>
+        <div class="row"><label class="btn">📷 撮る・選ぶ<input type="file" accept="image/*" capture="environment" multiple></label></div>
+      </div>
+      <div class="drop" data-k="a">
+        <h3>解説</h3><p>解説・解答の写真（問題と同じ写真ならこちらは空でOK）</p>
+        <div class="thumbs"></div>
+        <div class="row"><label class="btn">📷 撮る・選ぶ<input type="file" accept="image/*" capture="environment" multiple></label></div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button id="split" class="pri" disabled>ブロックに分ける</button>
+      <span id="splitMsg" class="msg">写真を1枚以上入れてください。</span>
+    </div>
+  </div>
+</section>
+
+<main class="band work" style="padding-top:12px">
+  <section class="card">
+    <h2><b>2</b>分からないブロックを選ぶ</h2>
+    <p id="meta" class="msg" style="margin:-4px 0 10px"></p>
+    <div class="tabs" role="group" aria-label="分け方">
+      <button id="tSem" aria-pressed="true">意味のまとまり</button>
+      <button id="tPar" aria-pressed="false">段落ごと</button>
+    </div>
+    <ul id="blocks" class="blocks"></ul>
+    <label class="f" for="q">どこが・なぜ分からない？（任意）</label>
+    <textarea id="q" placeholder="例：2行目から3行目で、なぜ判別式 D>0 だけでなく軸の条件も要るのか分からない"></textarea>
+    <div class="opts">
+      <div><label class="f" for="lv">学年</label>
+        <select id="lv"><option>中学生</option><option selected>高校1・2年</option><option>高校3年・受験生</option></select></div>
+      <div><label class="f" for="dp">詳しさ</label>
+        <select id="dp"><option value="1">要点だけ</option><option value="2" selected>ふつう</option><option value="3">とことん</option></select></div>
+    </div>
+    <div class="row" style="margin-top:16px">
+      <button id="go" class="pri">解説の解説を作る</button>
+      <span id="selMsg" class="msg"></span>
+    </div>
+  </section>
+
+  <section class="card out">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <h2 style="margin:0"><b>3</b>解説の解説</h2>
+      <div class="row"><button id="copy">コピー</button><button id="clear">消す</button></div>
+    </div>
+    <div id="thread"></div>
+    <div id="follow" class="hide">
+      <div class="quick">
+        <button data-f="もっと噛み砕いて、中学生にも分かる言葉で説明し直して。">もっと噛み砕いて</button>
+        <button data-f="この部分を図やイメージで説明して（文章で図の描き方を指示して）。">図でイメージ</button>
+        <button data-f="今の理解を確かめる類題を1問出して。答えは最後に折りたたむつもりで「解答」見出しの下に書いて。">類題を1問</button>
+        <button data-f="この行間に自分で気づくには、問題のどこに注目すればよかった？着眼点を教えて。">どう気づけばいい？</button>
+      </div>
+      <form id="fform" class="row" style="margin-top:10px">
+        <input type="text" id="fq" placeholder="さらに質問する…" style="flex:1 1 220px">
+        <button class="pri">送る</button>
+      </form>
+    </div>
+  </section>
+</main>
+<p class="band msg" style="padding-top:0">写真と結果はこのブラウザにだけ保存されます（写真は保存しません）。AIの説明は誤ることがあります。気になったら先生に確認しよう。</p>
+
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const imgs={q:[],a:[]};
+let sample=null, busy=false, ctrl=null;
+const SAMPLE={sample:true,subject:"数学Ⅰ・二次関数",summary:"x²−2ax+a+2=0 が異なる2つの正の解をもつ a の範囲",
+ problem:"x の2次方程式 $x^2-2ax+a+2=0$ が異なる2つの正の解をもつような定数 $a$ の値の範囲を求めよ。",
+ semantic:[
+  {label:"問題の条件",role:"問題",text:"$x^2-2ax+a+2=0$ が異なる2つの正の解をもつ"},
+  {label:"グラフで考える方針",role:"解説",text:"$f(x)=x^2-2ax+a+2$ とおくと、$y=f(x)$ のグラフが $x$ 軸の正の部分と異なる2点で交わればよい。"},
+  {label:"3つの条件",role:"解説",text:"よって (i) $D/4=a^2-a-2>0$　(ii) 軸 $x=a>0$　(iii) $f(0)=a+2>0$"},
+  {label:"条件をまとめる",role:"解説",text:"(i) より $a<-1, 2<a$。(ii)(iii) と合わせて $a>2$"}],
+ paragraph:[
+  {label:"問題文",role:"問題",text:"x の2次方程式 $x^2-2ax+a+2=0$ が異なる2つの正の解をもつような定数 $a$ の値の範囲を求めよ。"},
+  {label:"解説 第1段落",role:"解説",text:"$f(x)=x^2-2ax+a+2$ とおくと、$y=f(x)$ のグラフが $x$ 軸の正の部分と異なる2点で交わればよい。よって (i) $D/4=a^2-a-2>0$　(ii) 軸 $x=a>0$　(iii) $f(0)=a+2>0$"},
+  {label:"解説 第2段落",role:"解説",text:"(i) より $a<-1, 2<a$。(ii)(iii) と合わせて $a>2$"}]};
+let doc=SAMPLE, mode='semantic', sel=new Set([2]), thread=[], msgs=[];
+const SAMPLE_ANS=`### この解説が飛ばしていること
+解説は「3つの条件」をいきなり並べていますが、**なぜこの3つで十分なのか**が書かれていません。
+
+### 1つずつ確かめよう
+- **(i) 判別式 $D>0$**：グラフが $x$ 軸と**2点で**交わる、という条件。これだけだと、交点が負の側にあってもOKになってしまいます。
+- **(ii) 軸 $x=a>0$**：2つの交点は軸をはさんで左右対称に並びます。両方が正なら、その真ん中（軸）も正のはず。
+- **(iii) $f(0)>0$**：$x=0$ のときグラフが $x$ 軸より上。もし $f(0)<0$ なら、交点の1つは必ず負の側に出てしまいます。
+
+> 行間：(i)だけでは「どこで交わるか」は分からない。(ii)(iii)は「交点を両方とも右側に押し込む」ための条件！
+
+### 3つそろうとどうなる？
+軸が右にあって、$x=0$ ではグラフが上にある。この状態で2点で交わるなら、2点とも $x>0$ にしかありえません。
+
+### 確認
+$a=3$ のとき $x^2-6x+5=0$ → $x=1,5$。たしかに両方正ですね。`;
+
+/* ---------- markdown (escaped first) ---------- */
+function md(src){
+  const L=esc(src).split('\n');let h='',list=null,para=[];
+  const inl=s=>s.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/==(.+?)==/g,'<mark>$1</mark>');
+  const fp=()=>{if(para.length){h+='<p>'+inl(para.join('<br>'))+'</p>';para=[]}};
+  const fl=()=>{if(list){h+='</'+list+'>';list=null}};
+  for(const raw of L){const l=raw.trimEnd();let m;
+    if(!l.trim()){fp();fl();continue}
+    if(m=l.match(/^#{1,6}\s+(.*)/)){fp();fl();h+='<h3>'+inl(m[1])+'</h3>';continue}
+    if(m=l.match(/^&gt;\s?(.*)/)){fp();fl();h+='<blockquote>'+inl(m[1])+'</blockquote>';continue}
+    if(m=l.match(/^\s*[-*・]\s+(.*)/)){fp();if(list!=='ul'){fl();h+='<ul>';list='ul'}h+='<li>'+inl(m[1])+'</li>';continue}
+    if(m=l.match(/^\s*\d+[.)]\s+(.*)/)){fp();if(list!=='ol'){fl();h+='<ol>';list='ol'}h+='<li>'+inl(m[1])+'</li>';continue}
+    fl();para.push(l)}
+  fp();fl();return h}
+function math(el){try{window.renderMathInElement&&renderMathInElement(el,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'$',right:'$',display:false},{left:'\\(',right:'\\)',display:false}],throwOnError:false})}catch(e){}}
+
+/* ---------- images ---------- */
+function shrink(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();
+  im.onload=()=>{const k=Math.min(1,1800/Math.max(im.width,im.height)),c=document.createElement('canvas');
+    c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+    URL.revokeObjectURL(u);c.toBlob(b=>b?res(b):rej(),'image/jpeg',.85)};im.onerror=rej;im.src=u})}
+async function addFiles(k,files){for(const f of files){if(!f.type.startsWith('image/'))continue;
+  try{const b=await shrink(f);imgs[k].push({b,u:URL.createObjectURL(b)})}catch(e){}}drawThumbs()}
+function drawThumbs(){for(const d of document.querySelectorAll('.drop')){const k=d.dataset.k;
+  d.querySelector('.thumbs').innerHTML=imgs[k].map((x,i)=>`<div class="thumb"><img src="${x.u}" alt="${k==='q'?'問題':'解説'}の写真${i+1}"><button data-i="${i}" aria-label="削除">×</button></div>`).join('')}
+  const n=imgs.q.length+imgs.a.length;$('#split').disabled=!n||busy||!sample;
+  $('#splitMsg').textContent=!sample?'AIに接続できないため、いまはサンプルのみ表示しています。':n?`${n}枚の写真。AIが文字を読み取ってブロックに分けます。`:'写真を1枚以上入れてください。'}
+for(const d of document.querySelectorAll('.drop')){const k=d.dataset.k;
+  d.querySelector('input').addEventListener('change',e=>{addFiles(k,e.target.files);e.target.value=''});
+  d.addEventListener('dragover',e=>{e.preventDefault();d.classList.add('over')});
+  d.addEventListener('dragleave',()=>d.classList.remove('over'));
+  d.addEventListener('drop',e=>{e.preventDefault();d.classList.remove('over');addFiles(k,e.dataTransfer.files)});
+  d.querySelector('.thumbs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+    const x=imgs[k].splice(+b.dataset.i,1)[0];URL.revokeObjectURL(x.u);drawThumbs()})}
+const allBlobs=()=>[...imgs.q,...imgs.a].map(x=>x.b);
+
+/* ---------- blocks ---------- */
+function drawBlocks(){const list=doc[mode]||[];
+  $('#tSem').setAttribute('aria-pressed',mode==='semantic');$('#tPar').setAttribute('aria-pressed',mode==='paragraph');
+  $('#meta').innerHTML=(doc.sample?'<span class="tag">サンプル</span> ':'')+esc([doc.subject,doc.summary].filter(Boolean).join('｜'));
+  $('#blocks').innerHTML=list.length?list.map((b,i)=>`<li class="blk" role="checkbox" tabindex="0" aria-checked="${sel.has(i)}" data-i="${i}">
+    <span class="n">${i+1}</span><div><div class="lab">${esc(b.label)}<span class="role">${esc(b.role)}</span></div><div class="tx">${esc(b.text)}</div></div></li>`).join('')
+    :'<li class="empty">ブロックがありません</li>';
+  math($('#blocks'));
+  $('#selMsg').textContent=sel.size?`${sel.size}個選択中`:'ブロックを選ぶか、質問を書いてください';}
+function toggle(li){const i=+li.dataset.i;sel.has(i)?sel.delete(i):sel.add(i);drawBlocks();save()}
+$('#blocks').addEventListener('click',e=>{const li=e.target.closest('.blk');if(li)toggle(li)});
+$('#blocks').addEventListener('keydown',e=>{const li=e.target.closest('.blk');if(li&&(e.key===' '||e.key==='Enter')){e.preventDefault();toggle(li);document.querySelector(`.blk[data-i="${li.dataset.i}"]`)?.focus()}});
+$('#tSem').onclick=()=>{if(mode!=='semantic'){mode='semantic';sel.clear();drawBlocks();save()}};
+$('#tPar').onclick=()=>{if(mode!=='paragraph'){mode='paragraph';sel.clear();drawBlocks();save()}};
+
+/* ---------- split ---------- */
+$('#split').onclick=async()=>{if(!sample||busy)return;busy=true;drawThumbs();
+  $('#splitMsg').innerHTML='<span class="cur">写真を読み取ってブロックに分けています</span>';
+  const nq=imgs.q.length,na=imgs.a.length;
+  const p=`あなたは日本の中高生向けの学習支援者です。添付画像は${nq}枚の「問題」${na?`と、続く${na}枚の「解説」`:'（解説も同じ画像に含まれている可能性あり）'}の写真です。
+1. 画像内の文字をすべて正確に読み取ってください。数式は $...$ のLaTeXで書きます。図やグラフは［図：内容の説明］と書きます。
+2. 問題と解説を、次の2通りでブロックに分けてください。
+ - semantic: 意味のまとまりごと（問題の条件／方針／式変形のひとまとまり／場合分け／結論 など）。1ブロックは1つの論理ステップ。4〜12個程度。
+ - paragraph: 紙面の段落・行のまとまりごと（原文の見た目どおり）。
+各ブロックの text は原文どおり（要約しない）。label は12字以内の見出し、role は「問題」「解説」「答え」「図」のどれか。
+次の形のJSONだけを返してください：
+{"subject":"科目・単元","summary":"問題の一行要約","problem":"問題文全文","semantic":[{"label":"","role":"","text":""}],"paragraph":[{"label":"","role":"","text":""}]}`;
+  try{const r=await sample.json(p,{images:allBlobs(),modelTier:'complex'});
+    if(!r||!Array.isArray(r.semantic)||!Array.isArray(r.paragraph))throw{message:'うまく読み取れませんでした'};
+    const fix=a=>a.filter(b=>b&&b.text).map(b=>({label:String(b.label||''),role:String(b.role||''),text:String(b.text)}));
+    doc={subject:String(r.subject||''),summary:String(r.summary||''),problem:String(r.problem||''),semantic:fix(r.semantic),paragraph:fix(r.paragraph)};
+    mode='semantic';sel.clear();thread=[];msgs=[];drawBlocks();drawThread();save();
+    $('#splitMsg').textContent='分けました。分からないブロックを選んでください。';
+    $('#blocks').scrollIntoView({behavior:'smooth',block:'start'})
+  }catch(e){$('#splitMsg').innerHTML='<span class="err">'+esc(errText(e))+'</span>'}
+  busy=false;drawThumbs()};
+const errText=e=>e?.code==='not_granted'?'AIの利用が許可されませんでした。':e?.code==='rate_limited'?'混み合っています。少し待ってからもう一度。':(e?.message||'エラーが起きました。もう一度試してください。');
+
+/* ---------- explain ---------- */
+function context(){const all=(doc.semantic||[]).map((b,i)=>`[${i+1}] (${b.role}) ${b.label}: ${b.text}`).join('\n');
+  return `【科目】${doc.subject}\n【問題】${doc.problem||doc.summary}\n【問題と解説の全文（意味ブロック）】\n${all}`}
+async function ask(userText,label){if(!sample){alert0();return}if(busy)return;busy=true;setBusy(true);
+  msgs.push({role:'user',content:userText});const t={q:label,a:''};thread.push(t);drawThread(true);
+  const el=$('#thread').lastElementChild.querySelector('.md');let tm=0;
+  ctrl=new AbortController();
+  try{const r=await sample(msgs,{images:msgs.length===1?allBlobs():undefined,signal:ctrl.signal,cache:false,modelTier:'complex',
+      onText:({text})=>{t.a=text;const now=Date.now();if(now-tm>250){tm=now;el.innerHTML=md(text);math(el)}}});
+    t.a=r.text;msgs.push({role:'assistant',content:r.text})
+  }catch(e){t.a=(t.a?t.a+'\n\n':'')+'> '+errText(e);msgs.pop()}
+  busy=false;setBusy(false);drawThread();save()}
+function alert0(){$('#thread').insertAdjacentHTML('beforeend','<p class="msg err">AIに接続できません。claude.ai 上でこのページを開くと使えます。</p>')}
+function setBusy(b){for(const x of document.querySelectorAll('#go,#fform button,.quick button,#split'))x.disabled=b;if(!b)drawThumbs()}
+$('#go').onclick=()=>{const list=doc[mode]||[],picked=[...sel].sort((a,b)=>a-b).map(i=>({i,b:list[i]})).filter(x=>x.b),q=$('#q').value.trim();
+  if(!picked.length&&!q){$('#selMsg').textContent='ブロックを1つ以上選んでください';return}
+  const dp={1:'要点だけを短く（300字程度）',2:'ふつうの詳しさで',3:'1行ずつ、とことん丁寧に'}[$('#dp').value];
+  const p=`あなたは${$('#lv').value}を教える、面倒見のいい先生です。生徒は解説を読んでも分からなかった部分があります。「解説の解説」を書いてください。
+
+${context()}
+
+【生徒が具体的にしてほしい部分】
+${picked.map(x=>`ブロック${x.i+1}「${x.b.label}」: ${x.b.text}`).join('\n')||'（指定なし）'}
+【生徒の疑問】${q||'（特になし。選んだ部分の行間を埋めてほしい）'}
+
+書き方：
+- 最初に「### この解説が飛ばしていること」で、解説が省略している行間・暗黙に使っている知識や公式・式変形を短く指摘する。
+- 次に、選ばれた部分を、省略なしの途中式と「なぜそうするのか」の理由つきで説明する。見出しは ### を使う。
+- 一番大事な気づきを1つ、行頭に「> 」をつけて赤ペンのひと言として書く。
+- 最後に「### 確認」で、理解できたか確かめる短い問いか具体例を1つ。
+- 数式は $...$（独立した式は $$...$$）のLaTeX。強調は **太字**。表は使わない。
+- 詳しさ：${dp}。${$('#lv').value}が知らない用語は使わないか、使うなら一言説明する。
+- 解説そのものが誤っていると思ったら、遠慮なくそう指摘する。`;
+  const lab=(picked.length?picked.map(x=>`[${x.i+1}]${x.b.label}`).join('・'):'')+(q?`「${q}」`:'');
+  thread=[];msgs=[];ask(p,lab);
+  if(matchMedia('(max-width:900px)').matches)$('.out').scrollIntoView({behavior:'smooth'})};
+document.querySelector('.quick').onclick=e=>{const b=e.target.closest('button');if(b&&msgs.length)ask(b.dataset.f,b.textContent)};
+$('#fform').onsubmit=e=>{e.preventDefault();const v=$('#fq').value.trim();if(!v||!msgs.length)return;$('#fq').value='';ask(v,v)};
+
+function drawThread(stream){const th=$('#thread');
+  if(!thread.length){th.innerHTML='<div class="empty">左でブロックを選んで「解説の解説を作る」を押すと、ここに赤ペン解説が出ます。</div>';$('#follow').classList.add('hide');return}
+  th.innerHTML=thread.map((t,i)=>`<div class="turn"><div class="ask">${esc(t.q)}${t.sample?' <span class="tag">サンプル</span>':''}</div><div class="md ${stream&&i===thread.length-1?'cur':''}">${md(t.a)}</div></div>`).join('');
+  math(th);$('#follow').classList.toggle('hide',!msgs.length&&!stream)}
+$('#copy').onclick=async e=>{const s=thread.map(t=>`■ ${t.q}\n${t.a}`).join('\n\n');try{await navigator.clipboard.writeText(s);e.target.textContent='コピーしました'}catch(_){e.target.textContent='コピーできません'}setTimeout(()=>e.target.textContent='コピー',1500)};
+$('#clear').onclick=()=>{ctrl?.abort();thread=[];msgs=[];drawThread();save()};
+
+/* ---------- persistence ---------- */
+function save(){try{localStorage.setItem('kk1',JSON.stringify({doc,mode,sel:[...sel],thread,msgs,q:$('#q').value,lv:$('#lv').value,dp:$('#dp').value}))}catch(e){}}
+try{const s=JSON.parse(localStorage.getItem('kk1')||'null');if(s&&s.doc){doc=s.doc;mode=s.mode||'semantic';sel=new Set(s.sel||[]);thread=s.thread||[];msgs=s.msgs||[];$('#q').value=s.q||'';if(s.lv)$('#lv').value=s.lv;if(s.dp)$('#dp').value=s.dp}}catch(e){}
+if(doc.sample&&!thread.length){thread=[{q:'[3]3つの条件「なぜ軸と f(0) の条件も要るの？」',a:SAMPLE_ANS,sample:true}]}
+for(const id of ['#q','#lv','#dp'])$(id).addEventListener('change',save);
+
+drawBlocks();drawThread();drawThumbs();
+window.addEventListener('load',()=>{drawBlocks();drawThread()});
+(async()=>{try{sample=await window.claude?.use('sample');if(sample&&!(await sample.limits())?.images)$('#splitMsg').textContent='この環境では画像を送れません。'}catch(e){sample=null}drawThumbs()})();
+}
+</script>
+</body>
+</html>
