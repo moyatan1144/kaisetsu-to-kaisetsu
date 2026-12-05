@@ -17,7 +17,7 @@ export async function POST(req: Request) {
     const fix = (a: unknown) =>
       (Array.isArray(a) ? a : [])
         .filter((b) => b && b.text)
-        .map((b) => ({ label: String(b.label ?? ""), role: String(b.role ?? ""), text: String(b.text) }));
+        .map((b) => ({ part: String(b.part ?? "").trim(), label: String(b.label ?? ""), role: String(b.role ?? ""), text: String(b.text) }));
     return Response.json({
       doc: {
         subject: String(r.subject ?? ""),

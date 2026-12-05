@@ -44,6 +44,9 @@ body {
 .md p {
   @apply my-1.5;
 }
+.md {
+  line-height: 1.9;
+}
 .md ul {
   @apply my-1.5 list-disc pl-6;
 }

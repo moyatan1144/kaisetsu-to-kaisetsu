@@ -4,7 +4,8 @@
 export type Image = { type: string; data: Buffer };
 
 /** 1つのブロック(意味のまとまり、または段落) */
-export type Block = { label: string; role: string; text: string };
+/** part は小問の番号((1) など。小問がなければ空) */
+export type Block = { label: string; role: string; text: string; part?: string };
 
 /** 写真を読み取って分けた結果 */
 export type SplitResult = {

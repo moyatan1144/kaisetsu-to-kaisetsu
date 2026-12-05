@@ -1,11 +1,12 @@
 "use client";
 // 解説の解説: 写真を入れる → ブロックに分ける → 分からないブロックを選ぶ → 解説の解説(追い質問もできる)
 // 写真はサーバーに保存しない。分けた結果と解説は、このブラウザ(localStorage)にだけ残す。
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import type { Block, SplitResult } from "@/lib/ai/types";
 import { DEPTHS, LEVELS } from "@/lib/prompts";
 import { FEATURES, MAX_PHOTOS } from "@/lib/features";
 import { MathText } from "./MathText";
+import { readable } from "@/lib/text";
 import { Markdown } from "./Markdown";
 import { SAMPLE_ANSWER, SAMPLE_DOC } from "./sample";
 
@@ -371,9 +372,17 @@ export function KaisetsuApp() {
             {blocks.length === 0 && <li className="py-8 text-center text-sub">ブロックがありません</li>}
             {blocks.map((b, i) => {
               const on = sel.includes(i);
+              // 小問が変わるところに見出しを出す
+              const head = b.part && b.part !== blocks[i - 1]?.part ? b.part : "";
               return (
+                <Fragment key={i}>
+                {head && (
+                  <li role="presentation" className="mt-2 flex items-center gap-2 text-[15px] font-bold first:mt-0">
+                    <span className="rounded-md bg-ink px-2 py-0.5 text-white">{head}</span>
+                    <span className="h-px flex-1 bg-line" />
+                  </li>
+                )}
                 <li
-                  key={i}
                   role="checkbox"
                   aria-checked={on}
                   tabIndex={0}
@@ -392,9 +401,10 @@ export function KaisetsuApp() {
                       {b.label}
                       <span className="text-[13px] font-medium text-sub">{b.role}</span>
                     </div>
-                    <MathText text={b.text} className="mt-0.5 block text-sm" />
+                    <MathText text={readable(b.text)} compact className="mt-1 block text-[15px] leading-[1.9]" />
                   </div>
                 </li>
+                </Fragment>
               );
             })}
           </ul>

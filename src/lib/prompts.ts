@@ -11,13 +11,25 @@ export function splitPrompt(nq: number, na: number) {
   return `あなたは日本の中高生向けの学習支援者です。添付画像は${what}
 1. 画像内の文字をすべて正確に読み取ってください。数式は $...$ の LaTeX で書きます。図やグラフは［図：内容の説明］と書きます。
 2. 問題と解説を、次の2通りでブロックに分けてください。
- - semantic: 意味のまとまりごと(問題の条件/方針/式変形のひとまとまり/場合分け/結論 など)。1ブロックは1つの論理ステップ。4〜12個程度。
+ - semantic: 意味のまとまりごと。**細かく分ける**。1ブロックは「1つの式変形」「1つの判断・場合分け」「1つの言い換え」「1つの結論」のどれか1つだけ。
+   解説の1行・1文に式変形や理由が2つ以上あれば、別々のブロックにする。小問 (1)(2)… があるときは、小問ごとに、その中をさらに細かく分ける。
+   目安は小問1つにつき3〜10個(全体で40個まで)。
  - paragraph: 紙面の段落・行のまとまりごと(原文の見た目どおり)。
 各ブロックの text は原文どおり(要約しない)。label は12字以内の見出し、role は「問題」「解説」「答え」「図」のどれか。
+part は、そのブロックが属する小問の番号を「(1)」「(2)」の形で(小問がない・問題全体に関わるものは空文字)。
+
+text の書き方:
+- 紙面の折り返しで改行しない。改行は「文の終わり」「式の切れ目」「(i)(ii) などの番号の前」でだけ入れる。
+- 1行で収まらない式変形(A=B=C=… が続くもの)は、= ごとに改行し、それぞれを $$...$$ にする。
+- 分数は必ず \\frac{分子}{分母} で書く。1/2 や a/b のような斜め書きにしない。
 subject は科目・単元、summary は問題の一行要約、problem は問題文全文(写っていなければ解説から分かる範囲で一行、分からなければ空)。`;
 }
 
-const BLOCK = { type: "object", properties: { label: { type: "string" }, role: { type: "string" }, text: { type: "string" } }, required: ["label", "role", "text"] };
+const BLOCK = {
+  type: "object",
+  properties: { part: { type: "string" }, label: { type: "string" }, role: { type: "string" }, text: { type: "string" } },
+  required: ["part", "label", "role", "text"],
+};
 export const SPLIT_SCHEMA = {
   type: "object",
   properties: {
@@ -41,8 +53,10 @@ export type ExplainRequest = {
 
 export function explainPrompt(r: ExplainRequest) {
   const level = (LEVELS as readonly string[]).includes(r.level) ? r.level : "高校1・2年";
-  const all = r.doc.semantic.map((b, i) => `[${i + 1}] (${b.role}) ${b.label}: ${b.text}`).join("\n");
-  const picked = r.picked.map((p) => `ブロック${p.index + 1}「${p.block.label}」: ${p.block.text}`).join("\n");
+  const all = r.doc.semantic.map((b, i) => `[${i + 1}]${b.part ? ` 小問${b.part}` : ""} (${b.role}) ${b.label}: ${b.text}`).join("\n");
+  const picked = r.picked
+    .map((p) => `ブロック${p.index + 1}${p.block.part ? `(小問${p.block.part})` : ""}「${p.block.label}」: ${p.block.text}`)
+    .join("\n");
   return `あなたは${level}を教える、面倒見のいい先生です。生徒は解説を読んでも分からなかった部分があります。「解説の解説」を書いてください。
 
 【科目】${r.doc.subject}
@@ -59,7 +73,8 @@ ${picked || "(指定なし)"}
 - 次に、選ばれた部分を、省略なしの途中式と「なぜそうするのか」の理由つきで説明する。見出しは ### を使う。
 - 一番大事な気づきを1つ、行頭に「> 」をつけて赤ペンのひと言として書く。
 - 最後に「### 確認」で、理解できたか確かめる短い問いか具体例を1つ。
-- 数式は $...$(独立した式は $$...$$)の LaTeX。強調は **太字**。表は使わない。
+- 数式は $...$(独立した式は $$...$$)の LaTeX。分数は \\frac{分子}{分母}(斜め書きの 1/2 は使わない)。強調は **太字**。表は使わない。
+- 1文は短く。1つの段落は3行程度まで。式変形は1行に1つずつ $$...$$ で書く。
 - 詳しさ: ${DEPTHS[r.depth] ?? DEPTHS["2"]}。${level}が知らない用語は使わないか、使うなら一言説明する。
 - 解説そのものが誤っていると思ったら、遠慮なくそう指摘する。`;
 }

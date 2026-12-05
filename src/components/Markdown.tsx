@@ -2,6 +2,7 @@
 // 文章の中の数式は MathText で表示する。HTML として読み込まないので、答えに何が書かれていても安全。
 import { Fragment } from "react";
 import { MathText } from "./MathText";
+import { bigFractions } from "@/lib/text";
 
 /** **太字** を分けて、残りは数式入りの文章として出す */
 function Inline({ text }: { text: string }) {
@@ -60,7 +61,7 @@ function parse(src: string): Node[] {
 export function Markdown({ text, typing = false }: { text: string; typing?: boolean }) {
   return (
     <div className={`md [overflow-wrap:anywhere] ${typing ? "typing" : ""}`}>
-      {parse(text).map((n, i) => (
+      {parse(bigFractions(text)).map((n, i) => (
         <Fragment key={i}>
           {n.kind === "h" && <h3><Inline text={n.text} /></h3>}
           {n.kind === "q" && <blockquote><Inline text={n.text} /></blockquote>}

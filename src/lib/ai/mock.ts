@@ -11,9 +11,12 @@ export const mockAI: KaisetsuAI = {
       summary: `写真${images.length}枚(問題${nq}枚)を受け取りました`,
       problem: "仮の問題文: $x^2-5x+6=0$ を解け。",
       semantic: [
-        { label: "問題の条件", role: "問題", text: "$x^2-5x+6=0$ を解け。" },
-        { label: "因数分解", role: "解説", text: "$(x-2)(x-3)=0$" },
-        { label: "答え", role: "答え", text: "$x=2,3$" },
+        { part: "", label: "問題の条件", role: "問題", text: "(1) $x^2-5x+6=0$ を解け。\n(2) $\\frac{x}{2}+\\frac{1}{3}=1$ を解け。" },
+        { part: "(1)", label: "2数を探す", role: "解説", text: "かけて $6$、足して $-5$ になる2数は\n$-2$ と $-3$ なので" },
+        { part: "(1)", label: "因数分解", role: "解説", text: "$$(x-2)(x-3)=0$$" },
+        { part: "(1)", label: "答え", role: "答え", text: "$x=2,3$" },
+        { part: "(2)", label: "分母を払う", role: "解説", text: "両辺に $6$ をかけると $3x+2=6$。分数 $1/3$ も消える" },
+        { part: "(2)", label: "答え", role: "答え", text: "$x=4/3$" },
       ],
       paragraph: [
         { label: "問題文", role: "問題", text: "$x^2-5x+6=0$ を解け。" },
