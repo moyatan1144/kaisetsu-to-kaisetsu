@@ -36,6 +36,7 @@ https://kaisetsu-to-kaisetsu.onrender.com/?k=合言葉
 
 - 画面のエラーに `(400: …)` のような番号と説明が出る。番号と説明をそのまま Claude に伝える
 - Render の画面 → サービス →「Logs」に `[split] … で失敗:` などの詳しい記録が出る
+- `(400: User location is not supported for the API use.)` → Render のサーバーの場所を Google が断っている。シンガポールで起きたので Oregon にした。場所はあとから変えられないため、サービスを消して Blueprint から作り直す
 - `(400: User location is not supported for the API use.)` → Render のサーバーの場所を Google が断っている。シンガポールで起きたので Oregon にした。
   場所はあとから変えられないため、サービスを消して Blueprint から作り直す
 
