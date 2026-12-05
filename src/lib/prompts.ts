@@ -1,0 +1,64 @@
+// AI に渡す依頼文。チューニングはここを直す。
+import type { Block, SplitResult } from "./ai/types";
+
+export const LEVELS = ["中学生", "高校1・2年", "高校3年・受験生"] as const;
+export const DEPTHS = { "1": "要点だけを短く(300字程度)", "2": "ふつうの詳しさで", "3": "1行ずつ、とことん丁寧に" } as const;
+
+export function splitPrompt(nq: number, na: number) {
+  return `あなたは日本の中高生向けの学習支援者です。添付画像は${nq}枚の「問題」${
+    na ? `と、続く${na}枚の「解説」` : "(解説も同じ画像に含まれている可能性あり)"
+  }の写真です。
+1. 画像内の文字をすべて正確に読み取ってください。数式は $...$ の LaTeX で書きます。図やグラフは［図：内容の説明］と書きます。
+2. 問題と解説を、次の2通りでブロックに分けてください。
+ - semantic: 意味のまとまりごと(問題の条件/方針/式変形のひとまとまり/場合分け/結論 など)。1ブロックは1つの論理ステップ。4〜12個程度。
+ - paragraph: 紙面の段落・行のまとまりごと(原文の見た目どおり)。
+各ブロックの text は原文どおり(要約しない)。label は12字以内の見出し、role は「問題」「解説」「答え」「図」のどれか。
+subject は科目・単元、summary は問題の一行要約、problem は問題文全文。`;
+}
+
+const BLOCK = { type: "object", properties: { label: { type: "string" }, role: { type: "string" }, text: { type: "string" } }, required: ["label", "role", "text"] };
+export const SPLIT_SCHEMA = {
+  type: "object",
+  properties: {
+    subject: { type: "string" },
+    summary: { type: "string" },
+    problem: { type: "string" },
+    semantic: { type: "array", items: BLOCK },
+    paragraph: { type: "array", items: BLOCK },
+  },
+  required: ["subject", "summary", "problem", "semantic", "paragraph"],
+};
+
+/** 生徒の選んだ内容(画面から届く) */
+export type ExplainRequest = {
+  doc: SplitResult;
+  picked: { index: number; block: Block }[];
+  question: string;
+  level: string;
+  depth: keyof typeof DEPTHS;
+};
+
+export function explainPrompt(r: ExplainRequest) {
+  const level = (LEVELS as readonly string[]).includes(r.level) ? r.level : "高校1・2年";
+  const all = r.doc.semantic.map((b, i) => `[${i + 1}] (${b.role}) ${b.label}: ${b.text}`).join("\n");
+  const picked = r.picked.map((p) => `ブロック${p.index + 1}「${p.block.label}」: ${p.block.text}`).join("\n");
+  return `あなたは${level}を教える、面倒見のいい先生です。生徒は解説を読んでも分からなかった部分があります。「解説の解説」を書いてください。
+
+【科目】${r.doc.subject}
+【問題】${r.doc.problem || r.doc.summary}
+【問題と解説の全文(意味ブロック)】
+${all}
+
+【生徒が具体的にしてほしい部分】
+${picked || "(指定なし)"}
+【生徒の疑問】${r.question || "(特になし。選んだ部分の行間を埋めてほしい)"}
+
+書き方:
+- 最初に「### この解説が飛ばしていること」で、解説が省略している行間・暗黙に使っている知識や公式・式変形を短く指摘する。
+- 次に、選ばれた部分を、省略なしの途中式と「なぜそうするのか」の理由つきで説明する。見出しは ### を使う。
+- 一番大事な気づきを1つ、行頭に「> 」をつけて赤ペンのひと言として書く。
+- 最後に「### 確認」で、理解できたか確かめる短い問いか具体例を1つ。
+- 数式は $...$(独立した式は $$...$$)の LaTeX。強調は **太字**。表は使わない。
+- 詳しさ: ${DEPTHS[r.depth] ?? DEPTHS["2"]}。${level}が知らない用語は使わないか、使うなら一言説明する。
+- 解説そのものが誤っていると思ったら、遠慮なくそう指摘する。`;
+}

@@ -1,0 +1,23 @@
+# 公開版(Render の無料プラン)の設定。Render の画面で「Blueprint」からこのリポジトリを選ぶと、この内容で作られる。
+# データベースは使わない(結果は生徒のブラウザにだけ残る)。秘密の値(sync: false)は Render の画面で入れる。
+services:
+  - type: web
+    name: kaisetsu-to-kaisetsu
+    runtime: node
+    plan: free
+    region: singapore # 日本から一番近い
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/status
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash
+      - key: GEMINI_LIGHT_MODEL
+        value: gemini-3.1-flash-lite
+      # 合言葉(生徒に伝える)
+      - key: CLASS_CODE
+        sync: false

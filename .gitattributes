@@ -1,0 +1,3 @@
+# PC ごとの改行コードの違いで差分が出ないようにする
+* text=auto eol=lf
+*.pdf binary

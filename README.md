@@ -1,39 +1,43 @@
 # 解説の解説
 
-解説の「行間」を埋める、生徒向けの学習Webアプリ。生徒はURLを開くだけで使える（アカウント不要）。
+解説を読んでも分からない「行間」を埋める、生徒向けの Web アプリ。生徒はURLを開くだけで使える(アカウント不要)。
 
-1. 問題と解説の写真を入れる
-2. AI が文字を読み取り、「意味のまとまり」「段落ごと」の2通りでブロックに分ける
-3. 分からないブロックを選ぶと、省略された式変形・暗黙の知識・理由を補った「解説の解説」を出す
+## 今の状態
 
-## 仕組み（すべて無料枠）
+- 画面の流れ: 写真(問題・解説)を入れる → AI が「意味のまとまり」「段落ごと」の2通りでブロックに分ける → 分からないブロックを選ぶ → 解説の解説 → 追い質問
+- 追い質問: もっと噛み砕いて/図でイメージ/類題を1問/どう気づけばいい？/自由入力
+- 合言葉(`CLASS_CODE`)を知っている人だけ AI を使える
+- 写真はサーバーに保存しない。結果は生徒のブラウザにだけ残る(データベースなし)
+- AI は Google Gemini(無料枠)。キーがなければ仮の AI で動く
 
+## 起動方法(別のPCで始めるときも同じ)
+
+1. Node.js(LTS版)と Git を入れる: https://nodejs.org/ja / https://git-scm.com/
+2. リポジトリを取ってきて、そのフォルダで以下を実行(OneDrive の外に置くのがおすすめ)
+
+```bash
+git clone https://github.com/moyatan1144/kaisetsu-to-kaisetsu.git
+cd kaisetsu-to-kaisetsu
+cp .env.example .env
+npm install
+npm run dev
 ```
-生徒のブラウザ ──► Cloudflare Pages（public/index.html）
-                 └► /api/ai（functions/api/ai.js）──► Google Gemini API（無料枠）
-```
 
-- `public/index.html` … アプリ本体（1ファイル）
-- `functions/api/ai.js` … APIキーを隠して Gemini に中継する小さなサーバー処理
-- APIキーは Cloudflare の環境変数にだけ置き、リポジトリやブラウザには出さない
+3. ブラウザで http://localhost:3000 を開く
 
-## 公開手順（初回だけ）
+本物の AI で試すときは `.env` に `GEMINI_API_KEY` を書き、`npm run ai:check` で接続とモデル名を確かめる。
 
-1. **Gemini の APIキーを作る**：https://aistudio.google.com で「Get API key」→ キーを作成（カード登録不要）
-2. **Cloudflare Pages に接続**：Cloudflare ダッシュボード → Workers & Pages → 作成 → Pages → 「Git に接続」→ このリポジトリを選ぶ
-   - フレームワーク：なし／ビルドコマンド：空欄／ビルド出力ディレクトリ：`public`
-3. **環境変数を設定**：プロジェクトの Settings → Variables and Secrets
-   | 名前 | 内容 | 必須 |
-   |---|---|---|
-   | `GEMINI_API_KEY` | 手順1のキー（種類は Secret） | ○ |
-   | `CLASS_CODE` | 合言葉。設定すると知っている生徒だけ使える | 推奨 |
-   | `GEMINI_MODEL` | モデル名（AI Studio の一覧からコピー）。既定は `gemini-flash-lite-latest` | 任意 |
-4. 設定後に **再デプロイ**（Deployments → Retry deployment）。`https://<プロジェクト名>.pages.dev` を生徒に配る
+公開版の作り方は `docs/DEPLOY.md`、作業の経緯・決定事項・次の候補は `docs/PROGRESS.md` を参照。
 
-以後は `main` に push するたびに自動で公開される。
+## 構成
 
-## 注意
-
-- 無料枠には1日・1分あたりの回数上限があり、プロジェクト全体（全生徒）で共有。超えると「上限に達しました」と表示され、翌日（太平洋時間0時）に回復する
-- Gemini の無料枠では、送った内容が Google のサービス改善に使われることがある。写真に名前など個人情報を写さないよう案内する
-- claude.ai 版（生徒が各自の claude.ai アカウントで使う版）も同じ `index.html` で動く：https://claude.ai/artifact/3wjY86DfNmM9xeHzb63PmA
+| 場所 | 役割 |
+| --- | --- |
+| `src/components/KaisetsuApp.tsx` | 画面(写真 → ブロック → 解説の解説) |
+| `src/components/Markdown.tsx` | AI の答えの表示(見出し・箇条書き・赤ペンのひと言・数式) |
+| `src/components/MathText.tsx` | 数式の表示(質問解説アプリと同じもの) |
+| `src/lib/prompts.ts` | AI への依頼文(チューニングはここ) |
+| `src/lib/ai/` | AI の差し込み口(`gemini.ts` 本物 / `mock.ts` 仮) |
+| `src/app/api/split` | 写真の読み取り・ブロック分け |
+| `src/app/api/explain` | 解説の解説(少しずつ返す) |
+| `src/lib/access.ts` | 合言葉の確認 |

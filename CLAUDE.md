@@ -1,23 +1,35 @@
-# 解説の解説 — 作業ルール
+# 解説の解説
 
-## 公開先
-- 本番は Cloudflare Pages（`main` への push で自動公開）。生徒はアカウント不要
-  - `public/` が静的サイト、`functions/api/ai.js` が Gemini API への中継（APIキーは Cloudflare の環境変数 `GEMINI_API_KEY`）
-  - 無料枠前提：Pages Functions は無料プランの CPU 10ms 制限があるので、中継で本文を解析・加工しない
-- 予備として claude.ai アーティファクト版も維持（同じ `index.html`。`/api/ai` が無いと claude.ai の `sample` 機能に切り替わる）
-- アーティファクト slug: `17d6a7ae-6b6c-4a48-b827-50b167e7e739`
-- 公開URL: https://claude.ai/artifact/3wjY86DfNmM9xeHzb63PmA
-- 宣言済み capability: `{"sample": {"images": true}}`（publish で消えないが、変更時は declare_capabilities で全体を渡し直す）
+生徒向けの「解説の解説」Web アプリ。まず `docs/PROGRESS.md`(決定事項・できていること・未決事項・次の候補)を読むこと。
+質問解説アプリ(moyatan1144/shitsumon-kaisetsu-app)と同じ作り方にそろえている。迷ったらそちらに合わせる。
 
-## 変更のたびにやること（このリポジトリが正本）
-1. `public/index.html`（必要なら `functions/api/ai.js`）を編集する
-2. `CHANGELOG.md` の先頭に日付と変更内容を追記する（何を・なぜ）
-3. コミットして `main` に push する
-4. claude-artifacts の `publish_files` で `public/index.html` を `index.html` として上の slug に再公開する（base_version は get_artifact で取得）
-5. 公開URLの版とコミットが一致していることを CHANGELOG に残す
+## 作業の進め方
 
-## 方針
-- ページは1ファイル完結（`public/index.html`）。外部読み込みは cdnjs の KaTeX のみ
-- AI呼び出しは `ai.json()` / `ai.chat()` のアダプタ経由（Gemini と claude.ai の両対応）。プロンプトは共通
-- AIの出力は必ずエスケープしてから表示する（自前の簡易 Markdown + KaTeX auto-render）
-- 写真はAIに送るだけで保存しない。結果は localStorage のみ
+- 利用者とのやり取りは日本語。専門用語は避けて、平易に説明する
+- 変更のたびに `docs/PROGRESS.md` の「変更履歴」に日付と内容(何を・なぜ)を書き、commit して `main` に push する(公開版は push で自動更新)
+- commit の作者は `moyatan1144 <moyatan1144@users.noreply.github.com>`(公開リポジトリなので個人のメールアドレスは使わない)
+- AI への依頼文の調整は `src/lib/prompts.ts` で行う
+- 画面を変えたらブラウザで実際に操作して確認する。利用者が `localhost:3000` で触っていることがあるので、確認は `127.0.0.1:3000` の別タブで行う
+
+## よく使うコマンド
+
+```bash
+npm run dev        # 開発サーバー(http://localhost:3000)
+npm run ai:check   # Gemini の接続確認と、使えるモデル名の一覧
+npx tsc --noEmit   # 型チェック
+npm run build      # 本番用の組み立て(公開前の確認)
+```
+
+## 構成
+
+- Next.js 15(App Router)+ TypeScript + Tailwind CSS 4。データベースなし
+- `src/lib/ai/` AI の差し込み口(`GEMINI_API_KEY` があれば Gemini、なければ mock)
+  - 読み取りは軽いモデル(`GEMINI_LIGHT_MODEL`)→ だめなら賢いモデル。解説は賢いモデル(`GEMINI_MODEL`)→ だめなら軽いモデル
+- `src/lib/prompts.ts` 依頼文。`src/lib/latex.ts`・`src/components/MathText.tsx`・`ChemFit.tsx` は質問解説アプリからそのまま持ってきたもの(直すときは両方)
+- 公開は Render の無料プラン(`render.yaml`)。手順は `docs/DEPLOY.md`
+
+## 決まりごと
+
+- 写真はサーバーに保存しない。結果は生徒のブラウザ(localStorage)にだけ残す
+- AI の答えは HTML として読み込まない(`Markdown.tsx` で決まった形だけを表示する)
+- 公開版では `CLASS_CODE`(合言葉)を必ず設定する

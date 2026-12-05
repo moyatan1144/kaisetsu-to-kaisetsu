@@ -1,0 +1,108 @@
+@import "tailwindcss";
+
+/* 方眼ノートに、先生が赤ペンで行間を書き足していくイメージ。紺のインクと赤ペン */
+@theme {
+  --color-ink: #1b2740;
+  --color-pen: #cf3526;
+  --color-pen-soft: #fff1ee;
+  --color-line: #cfd8e3;
+  --color-sub: #55627a;
+  --font-hand: "Klee One", "Hiragino Maru Gothic ProN", cursive;
+}
+
+body {
+  @apply text-ink;
+  background-color: #fbfbf6;
+  background-image: linear-gradient(#e3ebf3 1px, transparent 1px), linear-gradient(90deg, #e3ebf3 1px, transparent 1px);
+  background-size: 24px 24px;
+  font-family: "Zen Kaku Gothic New", system-ui, sans-serif;
+}
+
+@layer components {
+.card {
+  @apply rounded-2xl border border-line bg-white p-4 shadow-sm sm:p-6;
+}
+.btn {
+  @apply inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-line bg-white px-4 py-2 font-bold disabled:cursor-not-allowed disabled:opacity-50;
+}
+.btn-pen {
+  @apply border-pen bg-pen text-white;
+}
+.field {
+  @apply w-full rounded-xl border border-line bg-white px-3 py-2.5 text-base;
+}
+}
+:focus-visible {
+  outline: 3px solid var(--color-pen);
+  outline-offset: 2px;
+}
+
+/* 解説の解説(Markdown) */
+.md h3 {
+  @apply mt-5 mb-1.5 text-[17px] font-bold first:mt-0;
+}
+.md p {
+  @apply my-1.5;
+}
+.md ul {
+  @apply my-1.5 list-disc pl-6;
+}
+.md ol {
+  @apply my-1.5 list-decimal pl-6;
+}
+.md li {
+  @apply my-1;
+}
+.md blockquote {
+  @apply my-3 rounded-lg bg-pen-soft px-4 py-2.5 font-hand text-pen;
+}
+.typing::after {
+  content: "▍";
+  color: var(--color-pen);
+  animation: blink 1s steps(2) infinite;
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .typing::after {
+    animation: none;
+  }
+}
+
+/* 以下は質問解説アプリの MathText と同じ */
+.bousen {
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  text-decoration-color: rgb(37 99 235);
+}
+.okuri {
+  font-size: 0.6em;
+  vertical-align: 0.65em;
+  line-height: 1;
+  color: rgb(51 65 85);
+}
+.kaeri {
+  font-size: 0.6em;
+  vertical-align: -0.25em;
+  line-height: 1;
+  color: rgb(220 38 38);
+  margin-right: 0.05em;
+}
+.chem-piece {
+  display: inline-block;
+  white-space: nowrap;
+  max-width: none;
+}
+.math-block {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.15em 0;
+  background:
+    linear-gradient(to right, white 30%, rgb(255 255 255 / 0)) left / 2.5rem 100% no-repeat local,
+    linear-gradient(to left, white 30%, rgb(255 255 255 / 0)) right / 2.5rem 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgb(0 0 0 / 0.22), transparent) left / 0.9rem 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgb(0 0 0 / 0.22), transparent) right / 0.9rem 100% no-repeat scroll;
+}
