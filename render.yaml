@@ -5,7 +5,9 @@ services:
     name: kaisetsu-to-kaisetsu
     runtime: node
     plan: free
-    region: singapore # 日本から一番近い
+    # シンガポールだと Gemini が「User location is not supported」(400)で断る(2026-12-05)。Oregon(アメリカ西部)にする。
+    # 場所はあとから変えられないので、変えるときはサービスを消して作り直す
+    region: oregon
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /api/status
