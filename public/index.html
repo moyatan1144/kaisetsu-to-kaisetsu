@@ -102,6 +102,10 @@ textarea{min-height:76px;resize:vertical}
         <div class="row"><label class="btn">📷 撮る・選ぶ<input type="file" accept="image/*" capture="environment" multiple></label></div>
       </div>
     </div>
+    <div id="codeRow" class="row hide" style="margin-top:14px">
+      <label for="code" style="font-weight:700">合言葉</label>
+      <input type="text" id="code" autocomplete="off" placeholder="先生から聞いた合言葉" style="max-width:240px">
+    </div>
     <div class="row" style="margin-top:14px">
       <button id="split" class="pri" disabled>ブロックに分ける</button>
       <span id="splitMsg" class="msg">写真を1枚以上入れてください。</span>
@@ -152,7 +156,7 @@ textarea{min-height:76px;resize:vertical}
     </div>
   </section>
 </main>
-<p class="band msg" style="padding-top:0">写真と結果はこのブラウザにだけ保存されます（写真は保存しません）。AIの説明は誤ることがあります。気になったら先生に確認しよう。</p>
+<p class="band msg" style="padding-top:0">写真はAIで読み取るために送信されます。名前など個人が分かるものは写さないでください。結果はこのブラウザにだけ保存されます。AIの説明は誤ることがあります。気になったら先生に確認しよう。</p>
 
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
@@ -161,7 +165,7 @@ textarea{min-height:76px;resize:vertical}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const imgs={q:[],a:[]};
-let sample=null, busy=false, ctrl=null;
+let ai=null, busy=false, ctrl=null, needCode=false;
 const SAMPLE={sample:true,subject:"数学Ⅰ・二次関数",summary:"x²−2ax+a+2=0 が異なる2つの正の解をもつ a の範囲",
  problem:"x の2次方程式 $x^2-2ax+a+2=0$ が異なる2つの正の解をもつような定数 $a$ の値の範囲を求めよ。",
  semantic:[
@@ -206,6 +210,32 @@ function md(src){
   fp();fl();return h}
 function math(el){try{window.renderMathInElement&&renderMathInElement(el,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\[',right:'\\]',display:true},{left:'$',right:'$',display:false},{left:'\\(',right:'\\)',display:false}],throwOnError:false})}catch(e){}}
 
+/* ---------- AI adapter: Cloudflare(/api/ai → Gemini) or claude.ai sample ---------- */
+const toB64=b=>new Promise((r,j)=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.onerror=j;f.readAsDataURL(b)});
+async function parts(text,images){const p=[{text}];for(const b of images||[])p.push({inline_data:{mime_type:'image/jpeg',data:await toB64(b)}});return p}
+const getCode=()=>$('#code').value.trim();
+async function api(body,stream,signal){
+  const r=await fetch('/api/ai'+(stream?'?stream=1':''),{method:'POST',headers:{'content-type':'application/json','x-class-code':getCode()},body:JSON.stringify(body),signal});
+  if(!r.ok){let m='';try{m=(await r.json()).error||''}catch(e){}throw{code:r.status===401?'bad_code':r.status===429?'rate_limited':'http',message:m||('エラー '+r.status)}}
+  return r}
+const txt=d=>(d?.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('');
+const gemini={
+  async json(prompt,images){const r=await api({contents:[{role:'user',parts:await parts(prompt,images)}],generationConfig:{responseMimeType:'application/json',temperature:0.2}});
+    const t=txt(await r.json()).trim().replace(/^```(?:json)?\s*|\s*```$/g,'');
+    try{return JSON.parse(t)}catch(e){throw{message:'読み取り結果の形が崩れました。もう一度試してください。'}}},
+  async chat(msgs,images,onText,signal){const contents=[];
+    for(let i=0;i<msgs.length;i++){const m=msgs[i];contents.push({role:m.role==='assistant'?'model':'user',parts:i===0?await parts(m.content,images):[{text:m.content}]})}
+    const r=await api({contents,generationConfig:{temperature:0.4}},true,signal);
+    const rd=r.body.getReader(),dec=new TextDecoder();let buf='',text='';
+    for(;;){const{done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
+      while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+1);
+        if(!line.startsWith('data:'))continue;try{const t=txt(JSON.parse(line.slice(5)));if(t){text+=t;onText(text)}}catch(e){}}}
+    if(!text)throw{message:'AIから返事がありませんでした。もう一度試してください。'};
+    return text}};
+const viaClaude=s=>({
+  json:(p,images)=>s.json(p,{images,modelTier:'complex'}),
+  chat:async(msgs,images,onText,signal)=>(await s(msgs,{images:msgs.length===1?images:undefined,signal,cache:false,modelTier:'complex',onText:({text})=>onText(text)})).text});
+
 /* ---------- images ---------- */
 function shrink(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();
   im.onload=()=>{const k=Math.min(1,1800/Math.max(im.width,im.height)),c=document.createElement('canvas');
@@ -215,8 +245,8 @@ async function addFiles(k,files){for(const f of files){if(!f.type.startsWith('im
   try{const b=await shrink(f);imgs[k].push({b,u:URL.createObjectURL(b)})}catch(e){}}drawThumbs()}
 function drawThumbs(){for(const d of document.querySelectorAll('.drop')){const k=d.dataset.k;
   d.querySelector('.thumbs').innerHTML=imgs[k].map((x,i)=>`<div class="thumb"><img src="${x.u}" alt="${k==='q'?'問題':'解説'}の写真${i+1}"><button data-i="${i}" aria-label="削除">×</button></div>`).join('')}
-  const n=imgs.q.length+imgs.a.length;$('#split').disabled=!n||busy||!sample;
-  $('#splitMsg').textContent=!sample?'AIに接続できないため、いまはサンプルのみ表示しています。':n?`${n}枚の写真。AIが文字を読み取ってブロックに分けます。`:'写真を1枚以上入れてください。'}
+  const n=imgs.q.length+imgs.a.length;$('#split').disabled=!n||busy||!ai;
+  $('#splitMsg').textContent=!ai?'AIに接続できないため、いまはサンプルのみ表示しています。':n?`${n}枚の写真。AIが文字を読み取ってブロックに分けます。`:'写真を1枚以上入れてください。'}
 for(const d of document.querySelectorAll('.drop')){const k=d.dataset.k;
   d.querySelector('input').addEventListener('change',e=>{addFiles(k,e.target.files);e.target.value=''});
   d.addEventListener('dragover',e=>{e.preventDefault();d.classList.add('over')});
@@ -242,7 +272,7 @@ $('#tSem').onclick=()=>{if(mode!=='semantic'){mode='semantic';sel.clear();drawBl
 $('#tPar').onclick=()=>{if(mode!=='paragraph'){mode='paragraph';sel.clear();drawBlocks();save()}};
 
 /* ---------- split ---------- */
-$('#split').onclick=async()=>{if(!sample||busy)return;busy=true;drawThumbs();
+$('#split').onclick=async()=>{if(!ai||busy)return;busy=true;drawThumbs();
   $('#splitMsg').innerHTML='<span class="cur">写真を読み取ってブロックに分けています</span>';
   const nq=imgs.q.length,na=imgs.a.length;
   const p=`あなたは日本の中高生向けの学習支援者です。添付画像は${nq}枚の「問題」${na?`と、続く${na}枚の「解説」`:'（解説も同じ画像に含まれている可能性あり）'}の写真です。
@@ -253,30 +283,28 @@ $('#split').onclick=async()=>{if(!sample||busy)return;busy=true;drawThumbs();
 各ブロックの text は原文どおり（要約しない）。label は12字以内の見出し、role は「問題」「解説」「答え」「図」のどれか。
 次の形のJSONだけを返してください：
 {"subject":"科目・単元","summary":"問題の一行要約","problem":"問題文全文","semantic":[{"label":"","role":"","text":""}],"paragraph":[{"label":"","role":"","text":""}]}`;
-  try{const r=await sample.json(p,{images:allBlobs(),modelTier:'complex'});
+  try{const r=await ai.json(p,allBlobs());
     if(!r||!Array.isArray(r.semantic)||!Array.isArray(r.paragraph))throw{message:'うまく読み取れませんでした'};
     const fix=a=>a.filter(b=>b&&b.text).map(b=>({label:String(b.label||''),role:String(b.role||''),text:String(b.text)}));
     doc={subject:String(r.subject||''),summary:String(r.summary||''),problem:String(r.problem||''),semantic:fix(r.semantic),paragraph:fix(r.paragraph)};
     mode='semantic';sel.clear();thread=[];msgs=[];drawBlocks();drawThread();save();
-    $('#splitMsg').textContent='分けました。分からないブロックを選んでください。';
+    busy=false;drawThumbs();$('#splitMsg').textContent='分けました。分からないブロックを選んでください。';
     $('#blocks').scrollIntoView({behavior:'smooth',block:'start'})
-  }catch(e){$('#splitMsg').innerHTML='<span class="err">'+esc(errText(e))+'</span>'}
-  busy=false;drawThumbs()};
-const errText=e=>e?.code==='not_granted'?'AIの利用が許可されませんでした。':e?.code==='rate_limited'?'混み合っています。少し待ってからもう一度。':(e?.message||'エラーが起きました。もう一度試してください。');
+  }catch(e){busy=false;drawThumbs();$('#splitMsg').innerHTML='<span class="err">'+esc(errText(e))+'</span>'}};
+const errText=e=>e?.code==='not_granted'?'AIの利用が許可されませんでした。':e?.code==='bad_code'?'合言葉が違います。先生に確認してください。':e?.code==='rate_limited'?(e.message||'混み合っています。少し待ってからもう一度。'):e?.name==='AbortError'?'止めました。':(e?.message||'エラーが起きました。もう一度試してください。');
 
 /* ---------- explain ---------- */
 function context(){const all=(doc.semantic||[]).map((b,i)=>`[${i+1}] (${b.role}) ${b.label}: ${b.text}`).join('\n');
   return `【科目】${doc.subject}\n【問題】${doc.problem||doc.summary}\n【問題と解説の全文（意味ブロック）】\n${all}`}
-async function ask(userText,label){if(!sample){alert0();return}if(busy)return;busy=true;setBusy(true);
+async function ask(userText,label){if(!ai){alert0();return}if(busy)return;busy=true;setBusy(true);
   msgs.push({role:'user',content:userText});const t={q:label,a:''};thread.push(t);drawThread(true);
   const el=$('#thread').lastElementChild.querySelector('.md');let tm=0;
   ctrl=new AbortController();
-  try{const r=await sample(msgs,{images:msgs.length===1?allBlobs():undefined,signal:ctrl.signal,cache:false,modelTier:'complex',
-      onText:({text})=>{t.a=text;const now=Date.now();if(now-tm>250){tm=now;el.innerHTML=md(text);math(el)}}});
-    t.a=r.text;msgs.push({role:'assistant',content:r.text})
+  try{const a=await ai.chat(msgs,allBlobs(),text=>{t.a=text;const now=Date.now();if(now-tm>250){tm=now;el.innerHTML=md(text);math(el)}},ctrl.signal);
+    t.a=a;msgs.push({role:'assistant',content:a})
   }catch(e){t.a=(t.a?t.a+'\n\n':'')+'> '+errText(e);msgs.pop()}
   busy=false;setBusy(false);drawThread();save()}
-function alert0(){$('#thread').insertAdjacentHTML('beforeend','<p class="msg err">AIに接続できません。claude.ai 上でこのページを開くと使えます。</p>')}
+function alert0(){$('#thread').insertAdjacentHTML('beforeend','<p class="msg err">AIに接続できません。時間をおいて開き直してください。</p>')}
 function setBusy(b){for(const x of document.querySelectorAll('#go,#fform button,.quick button,#split'))x.disabled=b;if(!b)drawThumbs()}
 $('#go').onclick=()=>{const list=doc[mode]||[],picked=[...sel].sort((a,b)=>a-b).map(i=>({i,b:list[i]})).filter(x=>x.b),q=$('#q').value.trim();
   if(!picked.length&&!q){$('#selMsg').textContent='ブロックを1つ以上選んでください';return}
@@ -311,14 +339,17 @@ $('#copy').onclick=async e=>{const s=thread.map(t=>`■ ${t.q}\n${t.a}`).join('\
 $('#clear').onclick=()=>{ctrl?.abort();thread=[];msgs=[];drawThread();save()};
 
 /* ---------- persistence ---------- */
-function save(){try{localStorage.setItem('kk1',JSON.stringify({doc,mode,sel:[...sel],thread,msgs,q:$('#q').value,lv:$('#lv').value,dp:$('#dp').value}))}catch(e){}}
-try{const s=JSON.parse(localStorage.getItem('kk1')||'null');if(s&&s.doc){doc=s.doc;mode=s.mode||'semantic';sel=new Set(s.sel||[]);thread=s.thread||[];msgs=s.msgs||[];$('#q').value=s.q||'';if(s.lv)$('#lv').value=s.lv;if(s.dp)$('#dp').value=s.dp}}catch(e){}
+function save(){try{localStorage.setItem('kk1',JSON.stringify({code:getCode(),doc,mode,sel:[...sel],thread,msgs,q:$('#q').value,lv:$('#lv').value,dp:$('#dp').value}))}catch(e){}}
+try{const s=JSON.parse(localStorage.getItem('kk1')||'null');if(s&&s.doc){doc=s.doc;mode=s.mode||'semantic';sel=new Set(s.sel||[]);thread=s.thread||[];msgs=s.msgs||[];$('#q').value=s.q||'';$('#code').value=s.code||'';if(s.lv)$('#lv').value=s.lv;if(s.dp)$('#dp').value=s.dp}}catch(e){}
 if(doc.sample&&!thread.length){thread=[{q:'[3]3つの条件「なぜ軸と f(0) の条件も要るの？」',a:SAMPLE_ANS,sample:true}]}
-for(const id of ['#q','#lv','#dp'])$(id).addEventListener('change',save);
+for(const id of ['#q','#lv','#dp','#code'])$(id).addEventListener('change',save);
 
 drawBlocks();drawThread();drawThumbs();
 window.addEventListener('load',()=>{drawBlocks();drawThread()});
-(async()=>{try{sample=await window.claude?.use('sample');if(sample&&!(await sample.limits())?.images)$('#splitMsg').textContent='この環境では画像を送れません。'}catch(e){sample=null}drawThumbs()})();
+(async()=>{
+  try{const r=await fetch('/api/ai',{cache:'no-store'});if(r.ok){const d=await r.json();if(d.ok){ai=gemini;needCode=!!d.needCode}}}catch(e){}
+  if(!ai&&window.claude){try{const s=await window.claude.use('sample');if(s)ai=viaClaude(s)}catch(e){}}
+  $('#codeRow').classList.toggle('hide',!needCode);drawThumbs()})();
 }
 </script>
 </body>
