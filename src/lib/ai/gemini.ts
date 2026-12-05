@@ -23,6 +23,15 @@ const getClient = () => (client ??= new GoogleGenAI({ apiKey: process.env.GEMINI
 /** 1日の上限に当たった(待っても今日は使えない) */
 const isDailyLimit = (e: unknown) => e instanceof ApiError && e.status === 429 && /PerDay/i.test(e.message);
 
+/** Google から返ってきた説明の要点(JSON で返ってくるときは message だけ取り出す) */
+function shortMessage(raw: string) {
+  try {
+    const m = /\{[\s\S]*\}/.exec(raw);
+    if (m) return String(JSON.parse(m[0])?.error?.message ?? raw).slice(0, 160);
+  } catch {}
+  return raw.slice(0, 160);
+}
+
 /** 利用者向けの分かりやすい説明に直す */
 export function explainAiError(e: unknown, model = GEMINI_MODEL): string {
   if (e instanceof ApiError) {
@@ -32,7 +41,7 @@ export function explainAiError(e: unknown, model = GEMINI_MODEL): string {
     if (e.status === 403) return "AIのAPIキーにこの機能を使う権限がありません。";
     if (e.status === 404) return `AIのモデル「${model}」が見つかりません(npm run ai:check で使える名前の一覧が出ます)。`;
     if (e.status >= 500) return `AIのサーバーが混み合っています(${model})。少し待ってからもう一度試してください。`;
-    return `AIの呼び出しに失敗しました(${e.status})`;
+    return `AIの呼び出しに失敗しました(${e.status}: ${shortMessage(e.message)})`;
   }
   if (isTimeout(e)) return `AIの返事が遅すぎたため止めました(${model})。混み合っている可能性があります。`;
   if (e instanceof TypeError) return "AIとの通信が切れました。インターネットの接続を確かめて、もう一度試してください。";
@@ -47,10 +56,16 @@ const tryNext = (e: unknown) =>
 
 const img = (image: Image): Part => ({ inlineData: { mimeType: image.type, data: image.data.toString("base64") } });
 
-/** 写真に番号を付けて並べる(問題 nq 枚 → 解説) */
+/** 写真に番号を付けて並べる(問題 nq 枚 → 解説。nq が 0 なら区別しない) */
 const photoParts = (photos: Image[], nq: number): Part[] =>
   photos.flatMap((p, i) => [
-    { text: i < nq ? `【問題の写真 ${i + 1}/${nq}枚目】` : `【解説の写真 ${i - nq + 1}/${photos.length - nq}枚目】` },
+    {
+      text: !nq
+        ? `【写真 ${i + 1}/${photos.length}枚目】`
+        : i < nq
+          ? `【問題の写真 ${i + 1}/${nq}枚目】`
+          : `【解説の写真 ${i - nq + 1}/${photos.length - nq}枚目】`,
+    },
     img(p),
   ]);
 
@@ -80,6 +95,7 @@ export const geminiAI: KaisetsuAI = {
       } catch (e) {
         lastError = e;
         lastModel = model;
+        console.error(`[split] ${model} で失敗:`, e); // Render の「Logs」で詳しい原因を見られるように
         if (!tryNext(e)) break;
       }
     }
@@ -89,7 +105,7 @@ export const geminiAI: KaisetsuAI = {
   // 解説づくりは賢いモデル → だめなら軽いモデル。最初の文字が届く前に失敗したときだけ切り替える
   async *explain(first: string, turns: Turn[], images: Image[], signal?: AbortSignal) {
     const contents: Content[] = [
-      { role: "user", parts: [{ text: first }, ...photoParts(images, images.length)] },
+      { role: "user", parts: [{ text: first }, ...photoParts(images, 0)] },
       ...turns.map((t) => ({ role: t.role, parts: [{ text: t.text }] })),
     ];
     let lastError: unknown;
@@ -117,6 +133,7 @@ export const geminiAI: KaisetsuAI = {
       } catch (e) {
         lastError = e;
         lastModel = model;
+        console.error(`[explain] ${model} で失敗:`, e);
         if (started || signal?.aborted || !tryNext(e)) break;
       }
     }

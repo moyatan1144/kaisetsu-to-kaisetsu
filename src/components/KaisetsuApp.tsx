@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Block, SplitResult } from "@/lib/ai/types";
 import { DEPTHS, LEVELS } from "@/lib/prompts";
+import { FEATURES, MAX_PHOTOS } from "@/lib/features";
 import { MathText } from "./MathText";
 import { Markdown } from "./Markdown";
 import { SAMPLE_ANSWER, SAMPLE_DOC } from "./sample";
@@ -54,6 +55,7 @@ export function KaisetsuApp() {
   const [photos, setPhotos] = useState<{ q: Photo[]; a: Photo[] }>({ q: [], a: [] });
   const [status, setStatus] = useState<{ needCode: boolean; ai: string } | null>(null);
   const [code, setCode] = useState("");
+  const [editCode, setEditCode] = useState(false);
   const [doc, setDoc] = useState<Doc>(SAMPLE_DOC);
   const [mode, setMode] = useState<Mode>("semantic");
   const [sel, setSel] = useState<number[]>([2]);
@@ -86,6 +88,12 @@ export function KaisetsuApp() {
         if (s.depth) setDepth(s.depth);
       }
     } catch {}
+    // 先生が配るリンク(…/?k=合言葉)から開いたら、合言葉を覚えてアドレスからは消す
+    const k = new URLSearchParams(location.search).get("k");
+    if (k) {
+      setCode(k);
+      history.replaceState(null, "", location.pathname);
+    }
     loaded.current = true;
     fetch("/api/status", { cache: "no-store" })
       .then((r) => r.json())
@@ -103,10 +111,13 @@ export function KaisetsuApp() {
   const blocks: Block[] = doc[mode] || [];
   const aiReady = status && status.ai !== "none";
 
+  const [photoMsg, setPhotoMsg] = useState("");
   async function addFiles(k: "q" | "a", files: FileList | null) {
     const added: Photo[] = [];
-    for (const f of Array.from(files || [])) {
-      if (!f.type.startsWith("image/")) continue;
+    const room = MAX_PHOTOS - all.length;
+    const list = Array.from(files || []).filter((f) => f.type.startsWith("image/"));
+    setPhotoMsg(list.length > room ? `写真は${MAX_PHOTOS}枚までです。${room > 0 ? `先の${room}枚だけ入れました。` : "いらない写真を×で消してください。"}` : "");
+    for (const f of list.slice(0, Math.max(room, 0))) {
       try {
         const blob = await shrink(f);
         added.push({ blob, url: URL.createObjectURL(blob) });
@@ -132,8 +143,9 @@ export function KaisetsuApp() {
     setSplitMsg({ text: "写真を読み取ってブロックに分けています…" });
     try {
       const fd = formWith(new FormData());
-      fd.append("nq", String(photos.q.length || all.length));
+      fd.append("nq", String(photos.q.length)); // 問題の写真の枚数(欄を分けていないときは 0)
       const r = await fetch("/api/split", { method: "POST", body: fd });
+      if (r.status === 401) setEditCode(true);
       if (!r.ok) throw new Error(await errorOf(r));
       const { doc: d } = await r.json();
       setDoc(d);
@@ -226,58 +238,94 @@ export function KaisetsuApp() {
         <h1 className="text-[clamp(32px,5vw,48px)] leading-none font-bold">
           解説の<span className="font-hand text-pen">解説</span>
         </h1>
-        <p className="mt-2 max-w-[60ch] text-sub">解説の「行間」を埋めます。問題と解説の写真を撮る → ブロックに分ける → 分からないところを選ぶ、の3ステップ。</p>
+        <p className="mt-2 max-w-[60ch] text-sub">解説の「行間」を埋めます。{FEATURES.problemPhotos ? "問題と解説" : "解説"}の写真を撮る → ブロックに分ける → 分からないところを選ぶ、の3ステップ。</p>
       </header>
 
       <section className="card">
         <Step n={1}>写真を入れる</Step>
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-          {(["q", "a"] as const).map((k) => (
-            <div
-              key={k}
-              className="flex min-h-36 flex-col gap-2.5 rounded-xl border-2 border-dashed border-line p-3.5"
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                addFiles(k, e.dataTransfer.files);
-              }}
-            >
-              <h3 className="font-bold">{k === "q" ? "問題" : "解説"}</h3>
-              <p className="text-sm text-sub">{k === "q" ? "問題文の写真(複数枚OK)" : "解説・解答の写真(問題と同じ写真ならこちらは空でOK)"}</p>
-              <div className="flex flex-wrap gap-2">
-                {photos[k].map((p, i) => (
-                  <div key={p.url} className="relative size-21 overflow-hidden rounded-lg border border-line">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={p.url} alt={`${k === "q" ? "問題" : "解説"}の写真${i + 1}`} className="size-full object-cover" />
-                    <button aria-label="削除" onClick={() => removePhoto(k, i)} className="absolute top-0.5 right-0.5 size-6.5 rounded-full bg-black/60 text-sm text-white">
-                      ×
-                    </button>
-                  </div>
-                ))}
+        <div className={`grid grid-cols-1 gap-3.5 ${FEATURES.problemPhotos ? "sm:grid-cols-2" : ""}`}>
+          {(FEATURES.problemPhotos ? (["q", "a"] as const) : (["a"] as const)).map((k) => {
+            const name = !FEATURES.problemPhotos ? "写真" : k === "q" ? "問題" : "解説";
+            const full = all.length >= MAX_PHOTOS;
+            return (
+              <div
+                key={k}
+                className="flex min-h-36 flex-col gap-2.5 rounded-xl border-2 border-dashed border-line p-3.5"
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  addFiles(k, e.dataTransfer.files);
+                }}
+              >
+                <h3 className="font-bold">
+                  {name}
+                  <span className="ml-2 text-sm font-medium text-sub">
+                    {all.length}/{MAX_PHOTOS}枚
+                  </span>
+                </h3>
+                <p className="text-sm text-sub">
+                  {!FEATURES.problemPhotos
+                    ? `解説・解答の写真を入れてください(${MAX_PHOTOS}枚まで。続きものは順番に)`
+                    : k === "q"
+                      ? "問題文の写真"
+                      : "解説・解答の写真(問題と同じ写真ならこちらは空でOK)"}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {photos[k].map((p, i) => (
+                    <div key={p.url} className="relative size-21 overflow-hidden rounded-lg border border-line">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={p.url} alt={`${name}${i + 1}`} className="size-full object-cover" />
+                      <span className="absolute bottom-0.5 left-0.5 rounded bg-black/60 px-1.5 text-xs text-white">{i + 1}</span>
+                      <button aria-label="削除" onClick={() => removePhoto(k, i)} className="absolute top-0.5 right-0.5 size-6.5 rounded-full bg-black/60 text-sm text-white">
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {/* スマホでは capture を付けるとカメラが直接開く(1枚ずつ)。アルバムからはまとめて選べるよう別のボタンにする */}
+                  {[
+                    ["📷 撮る", true],
+                    ["🖼 アルバムから選ぶ", false],
+                  ].map(([label, camera]) => (
+                    <label key={String(label)} className={`btn text-[15px] ${full ? "pointer-events-none opacity-50" : ""}`} aria-disabled={full}>
+                      {label}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        {...(camera ? { capture: "environment" as const } : { multiple: true })}
+                        disabled={full}
+                        className="sr-only"
+                        onChange={(e) => {
+                          addFiles(k, e.target.files);
+                          e.target.value = "";
+                        }}
+                      />
+                    </label>
+                  ))}
+                </div>
               </div>
-              <label className="btn self-start text-[15px]">
-                📷 撮る・選ぶ
-                <input
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  multiple
-                  className="sr-only"
-                  onChange={(e) => {
-                    addFiles(k, e.target.files);
-                    e.target.value = "";
-                  }}
-                />
+            );
+          })}
+        </div>
+        {photoMsg && <p className="mt-2 text-sm text-pen">{photoMsg}</p>}
+        {status?.needCode &&
+          (code && !editCode ? (
+            <p className="mt-3.5 text-sm text-sub">
+              合言葉はこの端末に保存済みです。
+              <button className="ml-1 underline" onClick={() => setEditCode(true)}>
+                変更
+              </button>
+            </p>
+          ) : (
+            <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
+              <label htmlFor="code" className="font-bold">
+                合言葉
               </label>
+              <input id="code" className="field max-w-60" autoComplete="off" placeholder="先生から聞いた合言葉" value={code} onChange={(e) => setCode(e.target.value)} onBlur={() => code && setEditCode(false)} />
+              <span className="text-sm text-sub">一度入れれば、次からは要りません</span>
             </div>
           ))}
-        </div>
-        {status?.needCode && (
-          <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
-            <label htmlFor="code" className="font-bold">合言葉</label>
-            <input id="code" className="field max-w-60" autoComplete="off" placeholder="先生から聞いた合言葉" value={code} onChange={(e) => setCode(e.target.value)} />
-          </div>
-        )}
         <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
           <button className="btn btn-pen" disabled={!all.length || !!busy || !aiReady} onClick={split}>
             ブロックに分ける

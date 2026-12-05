@@ -12,7 +12,7 @@ export async function POST(req: Request) {
     if (!codeOk(String(form.get("code") ?? ""))) return Response.json({ error: "合言葉が違います。先生に確認してください。" }, { status: 401 });
     const photos = await photosFrom(form);
     if (!photos.length) return Response.json({ error: "写真を1枚以上入れてください。" }, { status: 400 });
-    const nq = Math.min(Math.max(Number(form.get("nq")) || photos.length, 1), photos.length);
+    const nq = Math.min(Math.max(Number(form.get("nq")) || 0, 0), photos.length); // 問題の写真の枚数(0 なら全部まとめて読む)
     const r = await getAI().split(photos, nq);
     const fix = (a: unknown) =>
       (Array.isArray(a) ? a : [])

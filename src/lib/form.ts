@@ -1,7 +1,6 @@
 // 画面から届いたフォームの写真を、AI に渡す形にする
 import type { Image } from "./ai";
-
-export const MAX_PHOTOS = 8;
+import { MAX_PHOTOS } from "./features";
 const MAX_BYTES = 6 * 1024 * 1024; // 1枚あたり(画面側で 1800px の JPEG に縮めてから送る)
 
 export async function photosFrom(form: FormData): Promise<Image[]> {
