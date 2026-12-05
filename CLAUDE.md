@@ -6,6 +6,7 @@
 ## 作業の進め方
 
 - 利用者とのやり取りは日本語。専門用語は避けて、平易に説明する
+- 作業の記録はこのリポジトリだけ(Addness には記録しない)。`docs/PROGRESS.md` の「やること」を上から順に進め、終わったら状態を更新する
 - 変更のたびに `docs/PROGRESS.md` の「変更履歴」に日付と内容(何を・なぜ)を書き、commit して `main` に push する(公開版は push で自動更新)
 - commit の作者は `moyatan1144 <moyatan1144@users.noreply.github.com>`(公開リポジトリなので個人のメールアドレスは使わない)
 - AI への依頼文の調整は `src/lib/prompts.ts` で行う
