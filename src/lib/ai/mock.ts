@@ -25,7 +25,8 @@ export const mockAI: KaisetsuAI = {
     };
   },
   async *explain(_first, turns) {
-    const text = `### この解説が飛ばしていること
+    // 本物の AI がときどき付ける挨拶をまねる(dropPreamble で落ちることを確かめるため)
+    const text = `${turns.length ? "" : "いい質問ですね!一緒に見ていきましょう。\n\n"}### この解説が飛ばしていること
 (仮のAIの答えです。${turns.length ? "追い質問を受け取りました。" : ""}本物は .env に GEMINI_API_KEY を書くと動きます)
 「足して $-5$、かけて $6$ になる2数」を探す手順が省略されています。
 

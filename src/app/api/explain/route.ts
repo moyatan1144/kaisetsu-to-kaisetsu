@@ -3,6 +3,7 @@ import { getAI, type Turn } from "@/lib/ai";
 import { codeOk } from "@/lib/access";
 import { photosFrom } from "@/lib/form";
 import { explainPrompt, type ExplainRequest } from "@/lib/prompts";
+import { dropPreamble } from "@/lib/text";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -33,7 +34,9 @@ export async function POST(req: Request) {
   const body = new ReadableStream<Uint8Array>({
     async start(ctrl) {
       try {
-        for await (const t of getAI().explain(first, turns, photos, req.signal)) ctrl.enqueue(enc.encode(t));
+        const stream = getAI().explain(first, turns, photos, req.signal);
+        // 最初の答えは「### この解説が飛ばしていること」から始まる決まり。その前に挨拶などが付いたら落とす
+        for await (const t of turns.length ? stream : dropPreamble(stream)) ctrl.enqueue(enc.encode(t));
       } catch (e) {
         if (!req.signal.aborted) ctrl.enqueue(enc.encode(ERROR_MARK + (e instanceof Error ? e.message : String(e))));
       }

@@ -5,7 +5,7 @@
 // 片方が今日の上限・見つからない・混み合っているときは、もう片方のモデルに切り替えて続ける。
 import { ApiError, GoogleGenAI, type Content, type Part } from "@google/genai";
 import type { Image, KaisetsuAI, SplitResult, Turn } from "./types";
-import { SPLIT_SCHEMA, splitPrompt } from "../prompts";
+import { EXPLAIN_SYSTEM, SPLIT_SCHEMA, splitPrompt } from "../prompts";
 import { escapeLatexInJson, repairLatexDeep } from "../latex";
 
 // 解説づくり用(賢いモデル)
@@ -117,6 +117,7 @@ export const geminiAI: KaisetsuAI = {
           model,
           contents,
           config: {
+            systemInstruction: EXPLAIN_SYSTEM, // 挨拶・前置き・締めを書かない(追い質問の答えにも効く)
             temperature: 0.4,
             abortSignal: signal ? AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS.EXPLAIN)]) : AbortSignal.timeout(TIMEOUT_MS.EXPLAIN),
           },

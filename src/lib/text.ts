@@ -36,5 +36,27 @@ export function bigFractions(text: string) {
   );
 }
 
+/**
+ * AI の答えの、最初の見出し(### …)より前に書かれた挨拶・前置きを落とす。
+ * 見出しが出てくるまでためておき、400字たっても見出しがなければ(決まりどおりでない答え)そのまま流す。
+ */
+export async function* dropPreamble(stream: AsyncIterable<string>): AsyncIterable<string> {
+  let buf = "";
+  let passing = false;
+  for await (const t of stream) {
+    if (passing) {
+      yield t;
+      continue;
+    }
+    buf += t;
+    const at = buf.search(/^#{1,6}\s/m);
+    if (at >= 0 || buf.length > 400) {
+      passing = true;
+      yield at >= 0 ? buf.slice(at) : buf;
+    }
+  }
+  if (!passing && buf) yield buf;
+}
+
 /** ブロックの文章用 */
 export const readable = (text: string) => bigFractions(joinWrapped(text));
