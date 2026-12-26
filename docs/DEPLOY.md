@@ -4,7 +4,7 @@
 
 | 役わり | サービス | 無料プランの主な制限 |
 | --- | --- | --- |
-| アプリを動かす | Render(Web Service / Free) | 15分アクセスがないと寝る(次の表示に1分ほど)。メモリ 512MB |
+| アプリを動かす | Render(Web Service / Free) | 15分アクセスがないと寝る(次の表示に1分ほど)。メモリ 512MB。寝ないよう `.github/workflows/keepalive.yml` が10分ごとにアクセスする |
 | AI | Google Gemini API(無料枠) | モデルごとに1日の回数の上限あり(解説用の gemini-3.5-flash は1日20回、軽いモデルはもっと多い)。上限に当たると自動で軽いモデルに切り替える |
 
 ## 1. Gemini の APIキー

@@ -30,6 +30,7 @@ npm run build      # 本番用の組み立て(公開前の確認)
   - 読み取りは軽いモデル(`GEMINI_LIGHT_MODEL`)→ だめなら賢いモデル。解説は賢いモデル(`GEMINI_MODEL`)→ だめなら軽いモデル
 - `src/lib/prompts.ts` 依頼文。`src/lib/latex.ts`・`src/components/MathText.tsx`・`ChemFit.tsx` は質問解説アプリからそのまま持ってきたもの(直すときは両方)
 - 公開は Render の無料プラン(`render.yaml`)。手順は `docs/DEPLOY.md`
+- `.github/workflows/keepalive.yml` 公開版が休止しないよう10分ごとに `/api/status` を開く(公開版のURLを変えたらここも直す)
 
 ## 決まりごと
 

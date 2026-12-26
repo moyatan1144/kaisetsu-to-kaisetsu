@@ -1,0 +1,27 @@
+# 公開版(Render の無料プラン)を休ませないための自動アクセス。
+# Render の無料プランは15分アクセスがないと休止し、次に開いた人は起動に40秒〜1分待たされる。
+# そこで10分ごとに /api/status を開いて起こしておく(AI は呼ばないので Gemini の無料枠は減らない)。
+# GitHub の自動実行は数分遅れることがあるので、まれに休止することはある。
+# 止めたいときは GitHub の「Actions」→「公開版を休ませない」→「…」→「Disable workflow」。
+name: 公開版を休ませない
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch: # 「Run workflow」ボタンで手動でも動かせる
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 公開版を開く
+        run: |
+          # 休止明けは返事に1分ほどかかるので、待ち時間を長めにして3回まで試す
+          for i in 1 2 3; do
+            if curl -fsS --max-time 120 https://kaisetsu-to-kaisetsu.onrender.com/api/status; then
+              echo; echo "起きています"; exit 0
+            fi
+            echo "返事がないので、もう一度試します($i/3)"; sleep 10
+          done
+          echo "公開版から返事がありませんでした"; exit 1
