@@ -41,9 +41,9 @@
 | # | やること | 担当 | 状態 |
 | --- | --- | --- | --- |
 | 1 | Firebase の新しいプロジェクトを作る(`docs/SETUP.md` ステップ1)→ firebaseConfig の値を Claude に渡す | 利用者 | 済(12/28。プロジェクトID `kaisetsu-to-kaisetsu`。値は `.env.production` に入れた) |
-| 2 | デプロイ用の鍵を GitHub Secrets に入れる(ステップ2) | 利用者 | 未 |
-| 3 | AI Logic を始め、reCAPTCHA と App Check を設定する(ステップ3)→ サイトキーを Claude に渡す | 利用者 | 未 |
-| 4 | 値を `.env.production` に入れ、作り直し版(ブランチ `firebase-rebuild`)を `main` に入れて公開する | Claude | 未 |
+| 2 | デプロイ用の鍵を GitHub Secrets に入れる(ステップ2) | 利用者 | 済(12/28) |
+| 3 | AI Logic を始め、reCAPTCHA と App Check を設定する(ステップ3)→ サイトキーを Claude に渡す | 利用者 | 済(12/28。reCAPTCHA Enterprise のキー) |
+| 4 | 値を `.env.production` に入れ、作り直し版(ブランチ `firebase-rebuild`)を `main` に入れて公開する | Claude | 済(12/28) |
 | 5 | `/owner` でログイン → Actions「管理者を登録する」→ 教室を作る(ステップ5) | 利用者 | 未 |
 | 6 | 公開版をスマホで通しで試す(生徒・教室)。ブロック選択の画面(細分化・改行・分数)も実際の写真で確かめる | 利用者 | 未 |
 | 7 | 以前の公開版(Render)のサービスを消す(ステップ6) | 利用者 | 未 |
@@ -64,6 +64,7 @@
 ## 変更履歴
 
 ### 2026-12-28
+- reCAPTCHA Enterprise のキーを `.env.production` に入れ、作り直し版を `main` に入れて Firebase Hosting で公開(https://kaisetsu-to-kaisetsu.web.app)。Render の公開版は消すまで以前の版のまま
 - Firebase の新しいプロジェクト `kaisetsu-to-kaisetsu` を作成(利用者)。ウェブアプリの設定値を `.env.production` に入れた。公開URLは https://kaisetsu-to-kaisetsu.web.app になる予定
 - 公開用に作り直した(ブランチ `firebase-rebuild`。Firebase の設定が済んだら `main` に入れる)。利用者の指示:ログイン(Google とメール)を付け、一ア当九と同じ仕様にする
   - 作り:Next.js + Render → React + Vite + Firebase(一ア当九と同じ)。理由:管理する場所が Firebase と GitHub だけになり、Render の休止やサーバーの場所の問題がなくなる
