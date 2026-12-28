@@ -7,7 +7,6 @@ Firebase のプロジェクトは一ア当九とは**別に新しく作ります
 |---|---|---|
 | Firebase ウェブ設定・reCAPTCHA のサイトキー | `.env.production`（リポジトリにコミット） | いいえ（アプリに埋め込まれて公開される値） |
 | サービスアカウント JSON | GitHub Secrets `FIREBASE_SERVICE_ACCOUNT` | **はい** |
-| reCAPTCHA のシークレットキー | Firebase の App Check にだけ貼る | **はい** |
 
 秘密の値はチャットやファイルに貼らず、決まった場所にだけ入れてください。
 GitHub の場合は **Settings → Secrets and variables → Actions → New repository secret** です。
@@ -30,12 +29,10 @@ GitHub の場合は **Settings → Secrets and variables → Actions → New rep
 AI のキーはブラウザに出さず、Firebase が中継します（Firebase AI Logic）。他人のサイトから使われないよう、App Check で「このアプリからの呼び出し」だけを通します。
 
 1. Firebase コンソール → 左のメニュー **「AI Logic」**（「構築」や「AI」の中）→「始める」→ **Gemini Developer API** を選ぶ（料金プランの変更は不要）
-2. https://www.google.com/recaptcha/admin/create で reCAPTCHA のキーを作る
-   - 種類は「スコアベース（v3）」。ドメインに `<プロジェクトID>.web.app` と `<プロジェクトID>.firebaseapp.com` を追加
-   - **サイトキー** → Claude に渡す（`.env.production` の `VITE_RECAPTCHA_SITE_KEY` に入れます。公開されても大丈夫）
-   - **シークレットキー** → 次の3で Firebase に貼る（Claude には渡さない）
-   - 家計アプリのように「reCAPTCHA Enterprise」（Google Cloud 側）で作ったキーでもよい。どちらで作ったかを Claude に伝える
-3. Firebase コンソール → **App Check** →「アプリ」タブ → ウェブアプリを選ぶ → reCAPTCHA を選び、シークレットキーを貼って保存
+2. https://console.cloud.google.com/security/recaptcha?project=<プロジェクトID> で reCAPTCHA Enterprise のキーを作る（家計アプリと同じ方式。シークレットキーは要らない）
+   - 「キーを作成」→ 種類は **ウェブ**、ドメインに `<プロジェクトID>.web.app` と `<プロジェクトID>.firebaseapp.com`、チャレンジ（チェックボックス）はオフ
+   - できた **キー ID**（`6L…`）→ Claude に渡す（`.env.production` の `VITE_RECAPTCHA_SITE_KEY` に入れます。公開されても大丈夫）
+3. Firebase コンソール → **App Check** →「アプリ」タブ → ウェブアプリを選ぶ → **reCAPTCHA Enterprise** を選び、キー ID を貼って保存
 4. 「API」タブで **Firebase AI Logic** が「適用」になっていることを確認
 
 ## ステップ4：公開
@@ -67,6 +64,6 @@ AI のキーはブラウザに出さず、Firebase が中継します（Firebase
 | Google でログインすると「unauthorized-domain」 | Authentication → 設定 → 承認済みドメイン に公開ドメインがあるか確認（`*.web.app` は最初から入っている） |
 | 「このログイン方法はまだ使えるようになっていません」 | ステップ1の2（メール/パスワードと Google の有効化）が済んでいない |
 | 「AIがまだ使えるようになっていません」 | ステップ3の1（AI Logic を始める）が済んでいない |
-| 「AIを使う許可が確認できませんでした」 | App Check の設定（ステップ3の2〜4）。サイトキーの種類（v3 / Enterprise）が `.env.production` の `VITE_RECAPTCHA_PROVIDER` と合っているか |
+| 「AIを使う許可が確認できませんでした」 | App Check の設定（ステップ3の2〜4）。キーのドメインに公開URLが入っているか、キーの種類（Enterprise / v3）が `.env.production` の `VITE_RECAPTCHA_PROVIDER` と合っているか |
 | 「AIの無料枠の今日の上限に達しました」 | Gemini の無料枠（モデルごとに1日の回数）。日本時間の16〜17時ごろに戻る。生徒が増えたら有料に切り替える（アプリの作り替えは不要） |
 | デプロイが「.env.production に VITE_FIREBASE_PROJECT_ID がありません」で止まる | ステップ1の4の値がまだ入っていない |
