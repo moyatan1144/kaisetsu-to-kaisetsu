@@ -1,0 +1,42 @@
+name: アプリのデプロイ（Firebase Hosting）
+# main に push すると、公開版（Firebase Hosting）と、データの決まり（firestore.rules）を自動で更新する。
+# 一ア当九(photo-quiz-app)の deploy.yml と同じ作り
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['docs/**', '**.md']
+  workflow_dispatch:
+
+concurrency: deploy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        name: 設定が揃っているか確認
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          P=$(grep -E '^VITE_FIREBASE_PROJECT_ID=' .env.production 2>/dev/null | cut -d= -f2)
+          if [ -n "$P" ] && [ -n "$SA" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; echo "project=$P" >> "$GITHUB_OUTPUT";
+          elif [ -z "$P" ]; then echo "::error::.env.production に VITE_FIREBASE_PROJECT_ID がありません（docs/SETUP.md のステップ1）"; exit 1;
+          else echo "::error::GitHub Secrets に FIREBASE_SERVICE_ACCOUNT が見つかりません（docs/SETUP.md のステップ2）"; exit 1; fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Firebase へデプロイ（Hosting と Firestore ルール）
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx --yes firebase-tools@latest deploy --only hosting,firestore:rules,firestore:indexes \
+            --project "${{ steps.check.outputs.project }}" --non-interactive
+          rm -f "$RUNNER_TEMP/sa.json"

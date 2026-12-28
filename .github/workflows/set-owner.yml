@@ -1,0 +1,25 @@
+name: 管理者を登録する
+# 管理者（教室を作る大元）にするアカウントを登録する。先に /owner を開いて、そのアカウントで一度ログインしておく。
+# GitHub の Actions →「管理者を登録する」→ Run workflow → メールアドレスを入れて実行
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: '管理者にするアカウントのメールアドレス'
+        required: true
+
+jobs:
+  set-owner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          EMAIL: ${{ inputs.email }}
+        run: node scripts/set-owner.mjs "$EMAIL"

@@ -1,0 +1,75 @@
+rules_version = '2';
+// 一ア当九(photo-quiz-app)の firestore.rules と同じ考え方。立場は3つ（＋講師）
+//  管理者 owner   ：教室を作る・全部の教室を見て操作できる
+//  教室   admin   ：自分の教室（classroomId）の生徒の記録を見られる。生徒用・講師用コードを作り直せる。講師を停止・再開できる
+//  講師   teacher ：自分の教室の生徒の記録を見るだけ
+//  生徒   student ：自分の記録だけ
+// 教室・講師・生徒は、管理者や教室が発行したコード（joinCodes/{コード}）を入れて登録する
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isSelf(uid) { return signedIn() && request.auth.uid == uid; }
+    function mePath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function hasMe() { return signedIn() && exists(mePath()); }
+    function me() { return get(mePath()).data; }
+    function myCid() { return me().get('classroomId', ''); }
+    function isOwner() { return hasMe() && me().role == 'owner'; }
+    function isClassStaff(cid) { return hasMe() && cid != '' && me().role in ['admin', 'teacher'] && myCid() == cid; }
+    function isClassAdmin(cid) { return hasMe() && cid != '' && me().role == 'admin' && myCid() == cid; }
+    function cidOf(uid) { return get(/databases/$(database)/documents/users/$(uid)).data.get('classroomId', ''); }
+    // その生徒を見てよい
+    function canView(uid) { return isOwner() || isClassStaff(cidOf(uid)); }
+    function codePath(code) { return /databases/$(database)/documents/joinCodes/$(code); }
+
+    // 教室（名前は所属している人が読める）
+    match /classrooms/{cid} {
+      allow read: if signedIn();
+      allow write: if isOwner();
+    }
+    // 教室ごとのコード（教室用・講師用・生徒用）。管理者とその教室だけが見られる
+    match /classroomCodes/{cid} {
+      allow read: if isOwner() || isClassAdmin(cid);
+      allow create, delete: if isOwner();
+      // 教室は生徒用・講師用のコードを作り直せる（教室用のコードは管理者だけ）
+      allow update: if isOwner()
+                    || (isClassAdmin(cid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['student', 'teacher', 'updatedAt']));
+    }
+    // コード → どの教室のどの立場か。コードを知っている人だけが1件読める（一覧は出せない）
+    match /joinCodes/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if isOwner()
+                    || (isClassAdmin(request.resource.data.classroomId) && request.resource.data.role in ['student', 'teacher']);
+      allow delete: if isOwner()
+                    || (isClassAdmin(resource.data.classroomId) && resource.data.role in ['student', 'teacher']);
+      allow update: if false;
+    }
+
+    match /users/{uid} {
+      allow read: if isSelf(uid) || isOwner() || isClassStaff(resource.data.get('classroomId', ''));
+      // 登録：コードが示す教室・立場と同じときだけ（管理者は自分では作れない）
+      allow create: if isSelf(uid)
+                    && request.resource.data.joinCode is string
+                    && exists(codePath(request.resource.data.joinCode))
+                    && get(codePath(request.resource.data.joinCode)).data.role == request.resource.data.role
+                    && get(codePath(request.resource.data.joinCode)).data.classroomId == request.resource.data.classroomId
+                    && request.resource.data.role in ['student', 'admin', 'teacher'];
+      // 本人：立場・所属・登録のコードは変えられない
+      // 教室：自分の教室の人だけ。所属は変えられず、立場は講師の停止・再開だけ
+      allow update: if (isSelf(uid) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'classroomId', 'joinCode']))
+                    || isOwner()
+                    || (isClassAdmin(resource.data.get('classroomId', ''))
+                        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['classroomId', 'joinCode'])
+                        && (request.resource.data.role == resource.data.role
+                            || (resource.data.role in ['teacher', 'disabled'] && request.resource.data.role in ['teacher', 'disabled'])));
+      allow delete: if isOwner();
+
+      // 解説の解説の記録：生徒本人が書く。教室・講師・管理者は見るだけ。停止中の人は書けない
+      match /sessions/{id} {
+        allow read: if isSelf(uid) || canView(uid);
+        allow create, update: if isSelf(uid) && hasMe() && me().role == 'student';
+        allow delete: if isSelf(uid) || isOwner();
+      }
+    }
+  }
+}

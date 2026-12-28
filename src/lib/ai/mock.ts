@@ -1,4 +1,4 @@
-// 仮の AI。GEMINI_API_KEY がないときに使う(画面の動きを確かめるため)。
+// 仮の AI。.env に VITE_AI=mock と書いたときに使う(手元で画面の動きを確かめるため)。
 import type { KaisetsuAI } from "./types";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -27,7 +27,7 @@ export const mockAI: KaisetsuAI = {
   async *explain(_first, turns) {
     // 本物の AI がときどき付ける挨拶をまねる(dropPreamble で落ちることを確かめるため)
     const text = `${turns.length ? "" : "いい質問ですね!一緒に見ていきましょう。\n\n"}### この解説が飛ばしていること
-(仮のAIの答えです。${turns.length ? "追い質問を受け取りました。" : ""}本物は .env に GEMINI_API_KEY を書くと動きます)
+(仮のAIの答えです。${turns.length ? "追い質問を受け取りました。" : ""}本物は公開版で動きます)
 「足して $-5$、かけて $6$ になる2数」を探す手順が省略されています。
 
 ### 1行ずつ
