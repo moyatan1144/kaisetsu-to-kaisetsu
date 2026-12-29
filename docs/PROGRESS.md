@@ -1,6 +1,6 @@
 # 作業記録
 
-最終更新: 2026-12-28
+最終更新: 2026-12-29
 
 コードは GitHub の公開リポジトリにある: https://github.com/moyatan1144/kaisetsu-to-kaisetsu
 別のPCで始めるときは README の「手元で動かす」を参照。作業を始める前に `git pull`、区切りで commit して `git push` する。
@@ -62,6 +62,10 @@
 - 解説の解説を「分かった/まだ分からない」で評価して、依頼文の改善に使う
 
 ## 変更履歴
+
+### 2026-12-29
+- メール/パスワードのログインがオフだったのを利用者がオンにした(外から確認済み)
+- 「管理者を登録する」の実行記録にメールアドレスが出ないよう伏せ字にした(公開リポジトリなので記録は誰でも見られるため)
 
 ### 2026-12-28
 - reCAPTCHA Enterprise のキーを `.env.production` に入れ、作り直し版を `main` に入れて Firebase Hosting で公開(https://kaisetsu-to-kaisetsu.web.app)。Render の公開版は消すまで以前の版のまま
