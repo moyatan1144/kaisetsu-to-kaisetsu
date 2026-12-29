@@ -35,6 +35,12 @@ AI のキーはブラウザに出さず、Firebase が中継します（Firebase
 3. Firebase コンソール → **App Check** →「アプリ」タブ → ウェブアプリを選ぶ → **reCAPTCHA Enterprise** を選び、キー ID を貼って保存
 4. 「API」タブで **Firebase AI Logic** が「適用」になっていることを確認
 
+## ステップ3.5：iPhone のホーム画面アプリで Google ログインできるようにする
+iPhone は別の住所どうしの情報のやりとりを止めるため、ログインの経由先（`authDomain`）をアプリと同じ住所 `<プロジェクトID>.web.app` にしている。そのために Google 側で許可を足す。
+1. https://console.cloud.google.com/apis/credentials?project=<プロジェクトID> →「Web client (auto created by Google Service)」
+2. 承認済みの JavaScript 生成元に `https://<プロジェクトID>.web.app`、承認済みのリダイレクト URI に `https://<プロジェクトID>.web.app/__/auth/handler` を足して保存（`firebaseapp.com` の行は残す）
+3. そのあとで `.env.production` の `VITE_FIREBASE_AUTH_DOMAIN` を `<プロジェクトID>.web.app` にする（順番が逆だと、どの端末でも Google ログインができなくなる）
+
 ## ステップ4：公開
 - `.env.production` に値が入って `main` に push されると、自動でデプロイされる（GitHub の Actions →「アプリのデプロイ」で進み具合が見られる）
 - 公開URL：`https://<プロジェクトID>.web.app`
