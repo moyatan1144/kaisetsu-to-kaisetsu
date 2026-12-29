@@ -22,6 +22,8 @@ const MESSAGES: Record<string, string> = {
   'auth/unauthorized-domain': 'このページからは Google でログインできない設定になっています。先生に伝えてください（unauthorized-domain）',
   'auth/popup-blocked': 'ログインの画面（ポップアップ）が開けませんでした。ブラウザのポップアップを許可するか、メールで登録してください',
   'auth/web-storage-unsupported': 'このブラウザの設定では Google でログインできません。Safari か Chrome で開くか、メールで登録してください',
+  'auth/cancelled-popup-request': 'ログインの画面が重なって開かれました。もう一度ボタンを押してください',
+  'auth/internal-error': 'Google でのログインに失敗しました。アプリの中のブラウザ（LINE など）で開いているときは、Safari か Chrome で開き直してください',
 };
 /** Google でログインして戻ってきたのにログインできていないとき（ホーム画面アプリで起きやすい） */
 const REDIRECT_KEY = 'kk-google-redirect';
@@ -35,12 +37,14 @@ const HEAD: Record<Entry, React.ReactNode> = {
 /**
  * 入口（生徒用・教室用・管理者用）ごとのログイン。どこもメールと Google が使える
  * はじめての人（生徒用・教室用）：① コードと名前 → ② Google かメールで登録 → ログインが終わると自動でそのコードで登録
+ *   最初に開くのは ①（コードの入力）。登録済みの人は「ログイン」に切り替える（一ア当九はログインが先。利用者の希望で変えた）
  * 管理者用はコードが無いのでログインだけ
+ * 管理者用のページへのリンクはどこにも出さない（生徒用・教室用からたどれないように）
  */
 export default function Login() {
   const canJoin = ENTRY !== 'owner';
   const pending = canJoin ? loadPendingJoin() : null;
-  const [tab, setTab] = useState<'join' | 'login'>(pending ? 'join' : 'login');
+  const [tab, setTab] = useState<'join' | 'login'>(canJoin ? 'join' : 'login');
   const [step, setStep] = useState<1 | 2>(pending ? 2 : 1);
   const [code, setCode] = useState(pending?.code ?? '');
   const [email, setEmail] = useState('');
@@ -69,7 +73,7 @@ export default function Login() {
     } catch (e: any) {
       setErr(e.code === 'auth/email-already-in-use' && joining
         ? 'このメールアドレスは登録済みです。上の「ログイン」からログインしてください（入れたコードはそのまま使われます）'
-        : MESSAGES[e.code] ?? e.message);
+        : MESSAGES[e.code] ? `${MESSAGES[e.code]}（${e.code}）` : `ログインできませんでした（${e.code ?? e.message}）`);
     } finally {
       setBusy(false);
     }
@@ -99,6 +103,16 @@ export default function Login() {
       }
     });
   };
+
+  // Google のログイン画面（ポップアップ）を閉じたり、戻ってきたりしても結果が返らないことがある（スマホ）。
+  // そのときにボタンが押せないままにならないよう、この画面に戻ってきたら少し待って押せるように戻す
+  useEffect(() => {
+    if (!busy) return;
+    const back = () => { if (document.visibilityState === 'visible') setTimeout(() => setBusy(false), 1500); };
+    window.addEventListener('focus', back);
+    document.addEventListener('visibilitychange', back);
+    return () => { window.removeEventListener('focus', back); document.removeEventListener('visibilitychange', back); };
+  }, [busy]);
 
   const google = () =>
     run(async () => {
@@ -172,7 +186,7 @@ export default function Login() {
       )}
 
       <div className="row center small entry-links">
-        {(['student', 'classroom', 'owner'] as Entry[]).filter((e) => e !== ENTRY).map((e) => (
+        {(['student', 'classroom'] as Entry[]).filter((e) => e !== ENTRY && !(ENTRY === 'student' && e === 'classroom')).map((e) => (
           <a key={e} className="link small muted" href={ENTRY_LABEL[e].path}>{ENTRY_LABEL[e].title}へ</a>
         ))}
       </div>
