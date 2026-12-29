@@ -117,6 +117,8 @@ export default function Login() {
   const google = () =>
     run(async () => {
       const p = new GoogleAuthProvider();
+      // 毎回どの Google アカウントでログインするか選べるようにする（同じ端末で別のアカウントに切り替えられるように）
+      p.setCustomParameters({ prompt: 'select_account' });
       // ホーム画面アプリではポップアップが開けない端末があるためリダイレクト
       if (isStandalone()) { sessionStorage.setItem(REDIRECT_KEY, '1'); await signInWithRedirect(auth, p); }
       else await signInWithPopup(auth, p);
